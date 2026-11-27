@@ -64,6 +64,11 @@ function ReservationForm() {
   const [createdReference, setCreatedReference] = useState("");
   const [holdExpiresAt, setHoldExpiresAt] = useState("");
   const [hotelSettings, setHotelSettings] = useState<HotelBookingSettings>(DEFAULT_BOOKING_SETTINGS);
+  const [minDate, setMinDate] = useState("");
+
+  useEffect(() => {
+    setMinDate(new Date().toISOString().split("T")[0]);
+  }, []);
 
   // Load hotel booking settings (WhatsApp number, hold hours, bank accounts)
   useEffect(() => {
@@ -337,7 +342,7 @@ function ReservationForm() {
                       required 
                       value={formData.checkIn} 
                       onChange={handleChange}
-                      min={new Date().toISOString().split("T")[0]}
+                      min={minDate || undefined}
                     />
                   </div>
                   <div className="form-group">
@@ -350,7 +355,7 @@ function ReservationForm() {
                       required 
                       value={formData.checkOut} 
                       onChange={handleChange}
-                      min={formData.checkIn || new Date().toISOString().split("T")[0]}
+                      min={formData.checkIn || minDate || undefined}
                     />
                   </div>
                 </div>
