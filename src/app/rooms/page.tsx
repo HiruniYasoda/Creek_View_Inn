@@ -7,7 +7,6 @@ import RoomAddCartButton from "@/components/RoomAddCartButton";
 import ReservationCartBar from "@/components/ReservationCartBar";
 import styles from "./page.module.css";
 
-export const dynamic = "force-dynamic";
 
 export default async function RoomsPage({
   searchParams,
