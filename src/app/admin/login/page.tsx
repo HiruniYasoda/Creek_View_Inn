@@ -99,7 +99,7 @@ export default function AdminLogin() {
           </button>
         </form>
 
-        <Link href="/" className={styles.backLink} id="back-to-site-link">
+        <Link href="https://creek-view-inn.vercel.app" className={styles.backLink} id="back-to-site-link">
           Back to Website
         </Link>
       </div>
