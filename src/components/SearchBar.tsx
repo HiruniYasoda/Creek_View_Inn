@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./SearchBar.module.css";
 
@@ -9,6 +9,11 @@ export default function SearchBar() {
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
   const [guests, setGuests] = useState("1");
+  const [minDate, setMinDate] = useState("");
+
+  useEffect(() => {
+    setMinDate(new Date().toISOString().split("T")[0]);
+  }, []);
 
   const handleSearch = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -30,7 +35,7 @@ export default function SearchBar() {
           id="search-checkin-date"
           value={checkIn}
           onChange={(e) => setCheckIn(e.target.value)}
-          min={new Date().toISOString().split("T")[0]}
+          min={minDate || undefined}
         />
       </div>
       <div className={styles.searchField}>
@@ -41,7 +46,7 @@ export default function SearchBar() {
           id="search-checkout-date"
           value={checkOut}
           onChange={(e) => setCheckOut(e.target.value)}
-          min={checkIn || new Date().toISOString().split("T")[0]}
+          min={checkIn || minDate || undefined}
         />
       </div>
       <div className={styles.searchField}>
