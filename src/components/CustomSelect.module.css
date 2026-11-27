@@ -1,0 +1,107 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  outline: none;
+  width: 100%;
+  transition: var(--transition);
+}
+
+.trigger:focus {
+  border-color: var(--primary-gold);
+  box-shadow: 0 0 0 3px rgba(197, 168, 128, 0.15);
+}
+
+.triggerIcon {
+  color: var(--text-secondary);
+}
+
+.portal {
+  z-index: 2000;
+}
+
+.content {
+  /* Force Light Theme variables locally for Select Popovers */
+  --bg-card: #ffffff;
+  --text-primary: #0f172a;
+  --border: #e2e8f0;
+  --primary-gold-light: #faf5ec;
+  --primary-gold: #b38235;
+
+  overflow: hidden;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  min-width: 200px;
+  animation: slideUpAndFade 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 2100;
+}
+
+.viewport {
+  padding: 5px;
+}
+
+.item {
+  font-size: 0.9rem;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 2rem 0.5rem 1.5rem;
+  position: relative;
+  user-select: none;
+  cursor: pointer;
+  outline: none;
+  transition: var(--transition);
+}
+
+.item[data-disabled] {
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.item[data-highlighted] {
+  background-color: var(--primary-gold-light);
+  color: var(--primary-gold);
+}
+
+.itemIndicator {
+  position: absolute;
+  left: 0.5rem;
+  width: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary-gold);
+}
+
+.scrollButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 25px;
+  background-color: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+@keyframes slideUpAndFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
