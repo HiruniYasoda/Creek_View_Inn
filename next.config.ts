@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   images: {
     remotePatterns: [
       {
@@ -16,17 +15,11 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "creek-view-inn.vercel.app",
       },
-    ],
-  },
-  cacheComponents: true,
-  partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
+      {
+        protocol: "https",
+        hostname: "lh3.googleusercontent.com",
       },
-    },
+    ],
   },
 };
 
