@@ -161,10 +161,13 @@ export default function AdminDashboard() {
 
   // Reservation Filter & Live Hold Timer Ticker
   const [reservationFilter, setReservationFilter] = useState<"all" | "pending" | "confirmed" | "cancelled">("all");
-  const [currentTime, setCurrentTime] = useState(Date.now());
+  const [currentTime, setCurrentTime] = useState(0);
 
-  // Refresh countdown timers every 10 seconds
+  // Refresh countdown timers every 10 seconds & init calendar dates
   useEffect(() => {
+    setCurrentTime(Date.now());
+    setCalendarDate(new Date());
+    setRentalCalendarDate(new Date());
     const timer = setInterval(() => {
       setCurrentTime(Date.now());
     }, 10000);
@@ -345,9 +348,9 @@ export default function AdminDashboard() {
   const [roomTypeManual, setRoomTypeManual] = useState(false);
   const [floorManual, setFloorManual] = useState(false);
   const [pendingDeleteImages, setPendingDeleteImages] = useState<string[]>([]);
-  const [calendarDate, setCalendarDate] = useState(new Date());
+  const [calendarDate, setCalendarDate] = useState<Date>(new Date("2026-01-01T00:00:00Z"));
   const [selectedBooking, setSelectedBooking] = useState<any | null>(null);
-  const [rentalCalendarDate, setRentalCalendarDate] = useState(new Date());
+  const [rentalCalendarDate, setRentalCalendarDate] = useState<Date>(new Date("2026-01-01T00:00:00Z"));
   const [selectedVehicleBooking, setSelectedVehicleBooking] = useState<any | null>(null);
   const [vehicleBookings, setVehicleBookings] = useState<any[]>([]);
   const [showAddVehicleBookingModal, setShowAddVehicleBookingModal] = useState(false);
