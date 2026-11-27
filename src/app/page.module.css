@@ -1,0 +1,486 @@
+.hero {
+  position: relative;
+  height: 85vh; /* Increased hero section image height */
+  width: 100%;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  color: #ffffff;
+  text-align: left;
+  overflow: hidden;
+  background-color: #0f0f0f;
+}
+
+.heroGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 4rem;
+  align-items: center;
+  width: 100%;
+}
+
+.heroSearchWrap {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.heroBackground {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  background-size: cover;
+  background-position: center;
+  background-image: url('https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=1600&auto=format&fit=crop');
+}
+
+.heroContent {
+  position: relative;
+  z-index: 2;
+  max-width: 650px;
+  padding: 0;
+}
+
+.heroSubtitle {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: capitalize; /* Google style casing */
+  color: var(--primary-gold);
+  margin-bottom: 1rem;
+  display: block;
+}
+
+.heroTitle {
+  font-family: var(--font-serif);
+  font-size: 3.5rem;
+  font-weight: 400;
+  line-height: 1.15;
+  margin-bottom: 1.5rem;
+  color: var(--hero-title-color, #ffffff);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85), 0 1px 3px rgba(0, 0, 0, 0.6);
+  transition: color 0.35s ease, text-shadow 0.35s ease;
+}
+
+.heroText {
+  font-size: 1rem;
+  font-family: var(--font-sans);
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 2rem;
+  font-weight: 400;
+  line-height: 1.6;
+  max-width: 520px;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+
+
+/* Welcome Section */
+.welcomeGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5rem;
+  align-items: center;
+}
+
+.welcomeImageWrap {
+  position: relative;
+  height: 480px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.welcomeTitle {
+  font-size: 2.8rem;
+  margin-bottom: 1.5rem;
+  text-align: left;
+}
+
+.welcomeText {
+  font-size: 1.05rem;
+  line-height: 1.8;
+  color: var(--text-secondary);
+  margin-bottom: 2rem;
+}
+
+.featuresList {
+  list-style: none;
+  margin-top: 1.5rem;
+}
+
+.featuresList li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.checkIcon {
+  color: var(--primary-gold);
+  flex-shrink: 0;
+}
+
+
+
+.roomsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2.5rem;
+}
+
+@media (max-width: 768px) {
+  .roomsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.roomCard {
+  position: relative;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.cardLinkOverlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.roomCard:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-md);
+}
+
+.roomImage {
+  position: relative;
+  height: 310px;
+  width: 100%;
+  background-size: cover;
+  background-position: center;
+  transition: var(--transition);
+}
+
+.imageOverlayIcon {
+  position: absolute;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background-color: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--transition);
+  z-index: 2;
+}
+
+.imageOverlayIcon:hover {
+  background-color: var(--primary-gold);
+  transform: scale(1.1);
+}
+
+.roomInfo {
+  padding: 1.5rem 1.75rem;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.roomTitle {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 400;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.ratingRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.ratingBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+}
+
+.guestsInfo {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.guestsIcon {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.roomDesc {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin-bottom: 1.5rem;
+  flex-grow: 1;
+}
+
+
+/* Amenities Section */
+.amenitiesGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2.5rem;
+  margin-top: 2rem;
+}
+
+.amenityItem {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  padding: 2.5rem 1.5rem;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  transition: var(--transition);
+}
+
+.amenityItem:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--primary-gold);
+}
+
+.amenityIcon {
+  color: var(--primary-gold);
+  margin-bottom: 1.5rem;
+}
+
+.amenityName {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+}
+
+.amenityDesc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+/* Dining Section */
+.diningSection {
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  background-image: url('https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=1600&auto=format&fit=crop');
+  position: relative;
+  padding: 5.5rem 0;
+  text-align: center;
+  color: #ffffff;
+}
+
+.diningContent {
+  position: relative;
+  z-index: 2;
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.diningTitle {
+  font-size: 2.5rem;
+  color: #ffffff;
+  margin-bottom: 1rem;
+}
+
+.diningText {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 1.05rem;
+  margin-bottom: 1.75rem;
+  line-height: 1.6;
+}
+
+.servicesGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+}
+
+.serviceItem {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-secondary);
+  padding: 1.85rem 1.65rem 1.35rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  transition: var(--transition);
+  height: 100%;
+}
+
+.serviceItem:hover {
+  border-color: var(--primary-gold);
+}
+
+.serviceHeader {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.serviceIcon {
+  color: var(--primary-gold);
+  flex-shrink: 0;
+}
+
+.serviceName {
+  font-size: 1.4rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.serviceDesc {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin-bottom: 1.5rem;
+}
+
+.serviceLink {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--primary-gold);
+  text-transform: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  align-self: flex-start;
+  transition: var(--transition);
+}
+
+.serviceLink:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 991px) {
+  .hero {
+    height: auto;
+    padding: 8rem 0 4rem;
+  }
+  .heroGrid {
+    grid-template-columns: 1fr;
+    gap: 3rem;
+  }
+  .heroSearchWrap {
+    justify-content: center;
+  }
+  .welcomeGrid {
+    grid-template-columns: 1fr;
+    gap: 3rem;
+  }
+  .welcomeTitle {
+    font-size: 2.2rem;
+  }
+  .servicesGrid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2rem;
+  }
+  .amenitiesGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .heroTitle {
+    font-size: 3rem;
+  }
+  .diningSection {
+    padding: 4.5rem 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .servicesGrid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .welcomeImageWrap {
+    height: 320px;
+  }
+  .diningSection {
+    padding: 3.5rem 0;
+  }
+}
+
+@media (max-width: 576px) {
+  .hero {
+    padding: 6rem 0 3rem;
+  }
+  .heroTitle {
+    font-size: 2.1rem;
+    margin-bottom: 1.25rem;
+  }
+  .heroText {
+    font-size: 0.9rem;
+    line-height: 1.55;
+    margin-bottom: 1.75rem;
+  }
+  .welcomeTitle {
+    font-size: 1.8rem;
+  }
+  .welcomeImageWrap {
+    height: 250px;
+  }
+  .serviceItem {
+    padding: 1.8rem 1.4rem 1.25rem;
+  }
+  .amenitiesGrid {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+  .roomImage {
+    height: 220px;
+  }
+  .roomInfo {
+    padding: 1.35rem 1.25rem;
+  }
+  .diningSection {
+    padding: 3rem 1rem;
+  }
+  .diningTitle {
+    font-size: 2rem;
+  }
+}
