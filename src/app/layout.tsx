@@ -2,10 +2,6 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/context/ThemeContext";
-import { ReservationProvider } from "@/context/ReservationContext";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import ReservationCartBar from "@/components/ReservationCartBar";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -15,8 +11,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Creek View Inn Nuwara Eliya | Luxury Mountain Boutique Stay",
-  description: "Reserve luxury rooms, highland dining, and boutique hospitality beside the creek in Nuwara Eliya.",
+  title: "Creek View Inn | Front Desk & Hotel Operations Portal",
+  description: "Front Desk & Management Portal for Creek View Inn Nuwara Eliya.",
 };
 
 export default function RootLayout({
@@ -26,14 +22,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${plusJakartaSans.variable} font-sans antialiased`} suppressHydrationWarning>
-      <body className="min-h-full flex flex-col bg-white text-zinc-900">
+      <body className="min-h-full flex flex-col bg-slate-900 text-slate-100">
         <ThemeProvider>
-          <ReservationProvider>
-            <Header />
-            <div className="flex-1">{children}</div>
-            <ReservationCartBar />
-            <Footer />
-          </ReservationProvider>
+          {children}
         </ThemeProvider>
       </body>
     </html>
