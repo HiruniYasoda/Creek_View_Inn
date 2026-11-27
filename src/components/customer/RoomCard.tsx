@@ -2,7 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
-import { Users, Eye, Check, Plus, Bed, Compass } from "lucide-react";
+import { Users, Eye, Check, Plus } from "lucide-react";
 import type { Room } from "@/types/database.types";
 
 interface RoomCardProps {
@@ -23,6 +23,8 @@ export default function RoomCard({
   fallbackImage,
 }: RoomCardProps) {
   const isFamily = room.capacity >= 4;
+  
+  // Safe image URL resolver
   const imageUrl = (room.image_urls && room.image_urls.length > 0 && !room.image_urls[0].startsWith('/images/'))
     ? room.image_urls[0]
     : fallbackImage;
@@ -32,156 +34,126 @@ export default function RoomCard({
 
   return (
     <div
-      className={`group relative flex flex-col rounded-2xl overflow-hidden transition-all duration-300 border ${
+      className={`group relative flex flex-col rounded-xl overflow-hidden bg-white border transition-all duration-200 ${
         isAdded
-          ? "bg-[#141a22] border-emerald-500/60 shadow-[0_0_25px_rgba(16,185,129,0.15)]"
-          : "bg-[#0f141b] border-zinc-800 hover:border-[#c5a880]/50 hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)]"
+          ? "border-emerald-500 shadow-md ring-2 ring-emerald-500/20"
+          : "border-zinc-200 hover:border-[#b38235]/60 hover:shadow-md"
       }`}
     >
-      {/* Image Container with Badges */}
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-950">
+      {/* Compact Image Container */}
+      <div className="relative aspect-[16/11] w-full overflow-hidden bg-zinc-100">
         <Image
           src={imageUrl}
           alt={room.name}
           fill
-          className="object-cover transition-transform duration-700 group-hover:scale-105"
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0f141b] via-transparent to-black/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60" />
 
         {/* Top Badges */}
-        <div className="absolute top-3 left-3 flex gap-2">
-          {/* Room Number */}
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-[#c5a880] text-black shadow-md">
+        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#b38235] text-white shadow-xs">
             Room {room.room_number}
           </span>
-          {/* Family vs Double Badge */}
           <span
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide uppercase border shadow-md backdrop-blur-sm ${
+            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide border shadow-xs ${
               isFamily
-                ? "bg-amber-950/80 border-amber-500/60 text-amber-200"
-                : "bg-emerald-950/80 border-emerald-500/60 text-emerald-200"
+                ? "bg-amber-50 text-amber-900 border-amber-300"
+                : "bg-emerald-50 text-emerald-900 border-emerald-300"
             }`}
           >
-            {isFamily ? "Family Suite" : "Double Suite"}
+            {isFamily ? "Family" : "Double"}
           </span>
         </div>
 
-        {/* Added Indicator Badge */}
+        {/* Selected Ribbon */}
         {isAdded && (
-          <div className="absolute top-3 right-3 bg-emerald-500 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 shadow-lg">
-            <Check className="w-3.5 h-3.5 stroke-[3]" />
-            Selected
+          <div className="absolute top-2.5 right-2.5 bg-emerald-600 text-white px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-xs">
+            <Check className="w-3 h-3 stroke-[3]" />
+            Added
           </div>
         )}
-
-        {/* Quick View Floating Button */}
-        <button
-          onClick={() => onViewDetails(room)}
-          className="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-black/60 hover:bg-black/90 text-white border border-white/20 text-xs font-medium flex items-center gap-1.5 backdrop-blur-md transition-all hover:scale-105"
-        >
-          <Eye className="w-3.5 h-3.5 text-[#c5a880]" />
-          View Gallery
-        </button>
       </div>
 
-      {/* Room Details Body */}
-      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+      {/* Room Details Content */}
+      <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
         <div>
-          {/* Floor & Meta */}
-          <div className="flex items-center justify-between text-xs text-zinc-400 mb-1">
-            <span className="flex items-center gap-1 text-[#c5a880] uppercase tracking-wider font-semibold">
-              <Compass className="w-3.5 h-3.5" />
-              {room.floor}
-            </span>
-            <span className="flex items-center gap-1 font-medium text-zinc-300">
-              <Users className="w-3.5 h-3.5 text-[#c5a880]" />
-              {room.capacity} Adults
+          {/* Floor & Capacity (Total count of people) */}
+          <div className="flex items-center justify-between text-[11px] text-zinc-500 mb-1">
+            <span className="font-medium text-zinc-600">{room.floor}</span>
+            <span className="flex items-center gap-1 font-semibold text-zinc-700">
+              <Users className="w-3 h-3 text-[#b38235]" />
+              Up to {room.capacity} Guests
             </span>
           </div>
 
           {/* Suite Title */}
-          <h3 className="text-xl font-serif font-semibold text-white group-hover:text-[#c5a880] transition-colors line-clamp-1">
+          <h3 className="text-sm font-bold text-zinc-900 group-hover:text-[#b38235] transition-colors line-clamp-1">
             {room.name}
           </h3>
 
-          {/* Short Description */}
-          <p className="text-xs text-zinc-400 mt-2 line-clamp-2 leading-relaxed">
-            {room.description || "Tranquil creek views, fresh mountain breeze, and serene comfort."}
-          </p>
-
-          {/* Key Facilities Pills */}
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          {/* Compact Facilities Pills */}
+          <div className="mt-2 flex flex-wrap gap-1">
             {room.facilities && room.facilities.slice(0, 3).map((facility, idx) => (
               <span
                 key={idx}
-                className="px-2 py-0.5 rounded-md text-[11px] bg-zinc-900 text-zinc-300 border border-zinc-800"
+                className="px-1.5 py-0.5 rounded text-[10px] bg-zinc-100 text-zinc-600 font-medium border border-zinc-200/60"
               >
                 {facility}
               </span>
             ))}
             {room.facilities && room.facilities.length > 3 && (
-              <span className="px-1.5 py-0.5 rounded-md text-[11px] text-[#c5a880] font-medium">
-                +{room.facilities.length - 3} more
+              <span className="px-1 py-0.5 text-[10px] text-[#b38235] font-semibold">
+                +{room.facilities.length - 3}
               </span>
             )}
           </div>
         </div>
 
-        {/* Price & Action Area */}
-        <div className="pt-3 border-t border-zinc-800/80">
-          <div className="flex items-end justify-between mb-3">
+        {/* Pricing & Buttons Row */}
+        <div className="pt-2.5 border-t border-zinc-100">
+          <div className="flex items-baseline justify-between mb-2.5">
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-zinc-500 font-medium">Rate</p>
-              <div className="flex items-baseline gap-1">
-                <span className="text-2xl font-bold text-[#c5a880]">
-                  ${pricePerNight.toFixed(0)}
-                </span>
-                <span className="text-xs text-zinc-400">/ night</span>
-              </div>
+              <span className="text-base font-extrabold text-zinc-950">
+                ${pricePerNight.toFixed(0)}
+              </span>
+              <span className="text-[11px] text-zinc-500 ml-1">/ night</span>
             </div>
-
             {nightsCount > 1 && (
-              <div className="text-right">
-                <p className="text-[11px] text-zinc-400">
-                  {nightsCount} nights total:
-                </p>
-                <p className="text-sm font-bold text-white">
-                  ${totalPrice.toFixed(0)}
-                </p>
-              </div>
+              <span className="text-[11px] font-semibold text-zinc-600">
+                ${totalPrice.toFixed(0)} ({nightsCount}n)
+              </span>
             )}
           </div>
 
-          {/* Action Buttons Row */}
-          <div className="grid grid-cols-2 gap-2">
-            {/* View Details Button */}
+          {/* Compact Action Buttons */}
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={() => onViewDetails(room)}
-              className="px-3 py-2 rounded-xl border border-zinc-700 hover:border-[#c5a880]/60 text-zinc-300 hover:text-white hover:bg-zinc-800/50 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
+              className="px-2.5 py-1.5 rounded-lg border border-zinc-300 text-zinc-700 hover:text-zinc-950 hover:bg-zinc-50 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors"
             >
-              <Eye className="w-3.5 h-3.5 text-[#c5a880]" />
-              Details
+              <Eye className="w-3 h-3 text-zinc-500" />
+              View
             </button>
 
-            {/* Add for Reservation (Add to Cart style) */}
             <button
               onClick={() => onToggleReservation(room.id)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold tracking-wide transition-all shadow-md flex items-center justify-center gap-1.5 ${
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold tracking-wide transition-all shadow-xs flex items-center justify-center gap-1 ${
                 isAdded
                   ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                  : "bg-gradient-to-r from-[#b38235] to-[#c5a880] hover:from-[#c5a880] hover:to-[#dfc7a7] text-black"
+                  : "bg-[#b38235] hover:bg-[#9a6e2a] text-white"
               }`}
             >
               {isAdded ? (
                 <>
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  <Check className="w-3 h-3 stroke-[3]" />
                   Added
                 </>
               ) : (
                 <>
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  Add to Stay
+                  <Plus className="w-3 h-3 stroke-[2.5]" />
+                  Add
                 </>
               )}
             </button>
@@ -192,4 +164,3 @@ export default function RoomCard({
     </div>
   );
 }
-

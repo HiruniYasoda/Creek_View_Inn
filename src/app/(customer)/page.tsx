@@ -1,25 +1,23 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import Image from "next/image";
 import { 
   Calendar, 
   Users, 
   Sparkles, 
   CheckCircle2, 
   ArrowRight, 
-  ShieldCheck, 
-  MapPin, 
   Clock, 
   X,
-  Info
+  Info,
+  Check
 } from "lucide-react";
 import BookingHeader from "@/components/customer/BookingHeader";
 import RoomCard from "@/components/customer/RoomCard";
 import RoomGalleryModal from "@/components/customer/RoomGalleryModal";
 import type { Room } from "@/types/database.types";
 
-// Luxury hotel suite photos tailored for Nuwara Eliya mountain creek ambiance
+// High-res photography matching Nuwara Eliya creek resort aesthetic
 const SUITE_FALLBACK_IMAGES: Record<string, string[]> = {
   "101": [
     "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
@@ -53,9 +51,9 @@ export default function CustomerBookingPage() {
   const [todayMin, setTodayMin] = useState<string>("");
   const [checkIn, setCheckIn] = useState<string>("");
   const [checkOut, setCheckOut] = useState<string>("");
-  const [guestCount, setGuestCount] = useState<number>(2);
+  const [totalGuests, setTotalGuests] = useState<number>(2);
 
-  // Set initial dates inside useEffect to satisfy Next.js prerendering
+  // Set initial dates inside useEffect
   useEffect(() => {
     const d = new Date();
     const today = d.toISOString().split("T")[0];
@@ -71,7 +69,7 @@ export default function CustomerBookingPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   
-  // 3. Modal / Confirmation State
+  // 3. Modal & Confirmation Drawer
   const [galleryRoom, setGalleryRoom] = useState<Room | null>(null);
   const [showConfirmationDrawer, setShowConfirmationDrawer] = useState<boolean>(false);
 
@@ -96,7 +94,7 @@ export default function CustomerBookingPage() {
     fetchRooms();
   }, []);
 
-  // Compute number of nights
+  // Calculate nights
   const nightsCount = useMemo(() => {
     if (!checkIn || !checkOut) return 1;
     const start = new Date(checkIn);
@@ -106,14 +104,14 @@ export default function CustomerBookingPage() {
     return diffDays > 0 ? diffDays : 1;
   }, [checkIn, checkOut]);
 
-  // Compute total amount for selected rooms
+  // Calculate total amount
   const totalAmount = useMemo(() => {
     const selectedRooms = rooms.filter((r) => selectedRoomIds.includes(r.id));
     const perNightTotal = selectedRooms.reduce((acc, r) => acc + Number(r.room_price), 0);
     return perNightTotal * nightsCount;
   }, [rooms, selectedRoomIds, nightsCount]);
 
-  // Handle Add / Remove Room for Reservation (Add to Cart style)
+  // Handle Add/Remove Room
   const handleToggleReservation = (roomId: string) => {
     setSelectedRoomIds((prev) =>
       prev.includes(roomId)
@@ -127,9 +125,9 @@ export default function CustomerBookingPage() {
   }, [rooms, selectedRoomIds]);
 
   return (
-    <div className="min-h-screen bg-[#090d12] text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#fafafa] text-zinc-900 flex flex-col font-sans">
       
-      {/* 1. TOP STICKY HEADER WITH CONFIRMATION BUTTON */}
+      {/* 1. TOP HEADER MATCHING creek-view-inn.vercel.app */}
       <BookingHeader
         selectedCount={selectedRoomIds.length}
         totalAmount={totalAmount}
@@ -137,32 +135,37 @@ export default function CustomerBookingPage() {
         onProceedToConfirmation={() => setShowConfirmationDrawer(true)}
       />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         
-        {/* 2. HERO INTRO & DATE SELECTION ENGINE */}
-        <section className="relative rounded-3xl overflow-hidden p-6 sm:p-10 border border-[#c5a880]/30 bg-gradient-to-br from-[#121820] via-[#0d1218] to-[#090d12] shadow-2xl">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-[#c5a880]/10 rounded-full blur-3xl pointer-events-none" />
+        {/* 2. DATE & GUEST SEARCH ENGINE (WHITE THEME, COMPACT) */}
+        <section className="bg-white rounded-2xl border border-zinc-200/90 p-4 sm:p-6 shadow-xs">
           
-          <div className="relative z-10 max-w-3xl mb-8">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-widest bg-[#c5a880]/15 text-[#c5a880] border border-[#c5a880]/30 mb-4">
-              <Sparkles className="w-3.5 h-3.5" />
-              Direct Resort Reservations
-            </span>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-white tracking-tight leading-tight">
-              Select Your Stay & Reserve Your Suite
-            </h1>
-            <p className="mt-3 text-sm sm:text-base text-zinc-400 max-w-2xl leading-relaxed">
-              Experience the tranquility of Nuwara Eliya. Choose your check-in dates below to browse available suites and add rooms to your reservation.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-zinc-100">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#b38235] block mb-0.5">
+                Creek View Inn • Nuwara Eliya
+              </span>
+              <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight">
+                Reserve Your Stay
+              </h1>
+            </div>
+
+            {/* TOP DISPLAY: NUMBER OF ROOMS AVAILABLE */}
+            <div className="flex items-center gap-2 bg-amber-50/80 border border-[#b38235]/30 rounded-xl px-3.5 py-1.5 self-start sm:self-auto">
+              <span className="w-2 h-2 rounded-full bg-[#b38235] animate-pulse"></span>
+              <span className="text-xs font-bold text-[#b38235]">
+                {rooms.length} Available Rooms
+              </span>
+            </div>
           </div>
 
           {/* DATE SELECTOR BAR */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 sm:p-5 rounded-2xl bg-black/40 border border-zinc-800 backdrop-blur-md">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             
             {/* Check-In Date */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#c5a880]" />
+              <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#b38235]" />
                 Check-in Date
               </label>
               <input
@@ -177,14 +180,14 @@ export default function CustomerBookingPage() {
                     setCheckOut(next.toISOString().split("T")[0]);
                   }
                 }}
-                className="w-full bg-[#161c24] border border-zinc-700/80 rounded-xl px-4 py-2.5 text-sm font-medium text-white focus:outline-none focus:border-[#c5a880] transition-colors"
+                className="w-full bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-xs sm:text-sm font-medium text-zinc-900 focus:outline-none focus:border-[#b38235] transition-colors"
               />
             </div>
 
             {/* Check-Out Date */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#c5a880]" />
+              <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#b38235]" />
                 Check-out Date
               </label>
               <input
@@ -192,24 +195,24 @@ export default function CustomerBookingPage() {
                 min={checkIn || todayMin}
                 value={checkOut}
                 onChange={(e) => setCheckOut(e.target.value)}
-                className="w-full bg-[#161c24] border border-zinc-700/80 rounded-xl px-4 py-2.5 text-sm font-medium text-white focus:outline-none focus:border-[#c5a880] transition-colors"
+                className="w-full bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-xs sm:text-sm font-medium text-zinc-900 focus:outline-none focus:border-[#b38235] transition-colors"
               />
             </div>
 
-            {/* Adults / Guests */}
+            {/* Total Guests (Total Count of People) */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-[#c5a880]" />
-                Total Adults
+              <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#b38235]" />
+                Total Guests
               </label>
               <select
-                value={guestCount}
-                onChange={(e) => setGuestCount(Number(e.target.value))}
-                className="w-full bg-[#161c24] border border-zinc-700/80 rounded-xl px-4 py-2.5 text-sm font-medium text-white focus:outline-none focus:border-[#c5a880] transition-colors"
+                value={totalGuests}
+                onChange={(e) => setTotalGuests(Number(e.target.value))}
+                className="w-full bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-xs sm:text-sm font-medium text-zinc-900 focus:outline-none focus:border-[#b38235] transition-colors"
               >
                 {[1, 2, 3, 4, 5, 6, 8, 10].map((num) => (
-                  <option key={num} value={num} className="bg-[#161c24] text-white">
-                    {num} {num === 1 ? "Adult" : "Adults"}
+                  <option key={num} value={num}>
+                    {num} {num === 1 ? "Guest (Person)" : "Guests (People)"}
                   </option>
                 ))}
               </select>
@@ -217,53 +220,43 @@ export default function CustomerBookingPage() {
 
           </div>
 
-          {/* Stay summary alert bar */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400 pt-2">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#c5a880]" />
-              <span>Standard Check-in: <strong>14:00</strong> | Check-out: <strong>11:00</strong></span>
+          {/* Stay Info Helper */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 pt-2">
+            <div className="flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#b38235]" />
+              <span>Check-in from 14:00 • Check-out until 11:00</span>
             </div>
-            <div className="flex items-center gap-2 text-zinc-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span>
-                Selected: <strong>{nightsCount} {nightsCount === 1 ? "Night" : "Nights"}</strong>{" "}
-                {checkIn && checkOut && (
-                  <span>({checkIn} &rarr; {checkOut})</span>
-                )}
+            {checkIn && checkOut && (
+              <span className="font-semibold text-zinc-800">
+                {nightsCount} {nightsCount === 1 ? "Night" : "Nights"} Stay Selected
               </span>
-            </div>
+            )}
           </div>
         </section>
 
-        {/* 3. AVAILABLE ROOMS LISTING */}
-        <section className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-800 pb-4">
-            <div>
-              <span className="text-xs uppercase tracking-widest text-[#c5a880] font-semibold">
-                Available Accommodations
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-serif font-bold text-white mt-1">
-                Explore Available Suites ({rooms.length})
-              </h2>
-            </div>
-            
-            <p className="text-xs text-zinc-400">
-              Select one or multiple rooms to add to your reservation cart.
-            </p>
+        {/* 3. AVAILABLE ROOMS LISTING - 3 TO 4 IN A ROW ON DESKTOP, 1 ON MOBILE */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base sm:text-lg font-bold text-zinc-900">
+              Select Your Rooms
+            </h2>
+            <span className="text-xs text-zinc-500">
+              Showing {rooms.length} Suites
+            </span>
           </div>
 
           {/* Loading Skeleton */}
           {loading && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="h-96 rounded-2xl bg-zinc-900/60 animate-pulse border border-zinc-800" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="h-72 rounded-xl bg-zinc-200/60 animate-pulse" />
               ))}
             </div>
           )}
 
-          {/* Rooms Grid */}
+          {/* Room Cards Grid: 3 to 4 on web, 1 on mobile */}
           {!loading && rooms.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 sm:gap-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {rooms.map((room) => {
                 const fallbackImg = SUITE_FALLBACK_IMAGES[room.room_number]?.[0] || DEFAULT_IMAGES[0];
                 const isAdded = selectedRoomIds.includes(room.id);
@@ -282,18 +275,11 @@ export default function CustomerBookingPage() {
               })}
             </div>
           )}
-
-          {/* Empty fallback */}
-          {!loading && rooms.length === 0 && (
-            <div className="p-12 text-center rounded-2xl bg-zinc-900/40 border border-zinc-800">
-              <p className="text-lg text-zinc-400">No rooms available at the moment.</p>
-            </div>
-          )}
         </section>
 
       </div>
 
-      {/* 4. ROOM GALLERY & DETAILS MODAL */}
+      {/* 4. GALLERY MODAL */}
       <RoomGalleryModal
         room={galleryRoom}
         onClose={() => setGalleryRoom(null)}
@@ -302,61 +288,65 @@ export default function CustomerBookingPage() {
         fallbackImages={galleryRoom ? (SUITE_FALLBACK_IMAGES[galleryRoom.room_number] || DEFAULT_IMAGES) : DEFAULT_IMAGES}
       />
 
-      {/* 5. CONFIRMATION PREVIEW DRAWER / MODAL */}
+      {/* 5. CONFIRMATION DRAWER (WHITE THEME) */}
       {showConfirmationDrawer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-xl bg-[#11161d] text-zinc-100 rounded-2xl border border-[#c5a880]/40 p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in font-sans">
+          <div className="relative w-full max-w-lg bg-white text-zinc-900 rounded-2xl border border-zinc-200 p-5 sm:p-6 shadow-2xl space-y-5">
             
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[#c5a880]/20 flex items-center justify-center text-[#c5a880]">
-                  <CheckCircle2 className="w-5 h-5" />
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-amber-50 border border-[#b38235]/30 flex items-center justify-center text-[#b38235]">
+                  <CheckCircle2 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-serif font-bold text-white">Review Your Reservation</h3>
-                  <p className="text-xs text-zinc-400">Ready for guest confirmation</p>
+                  <h3 className="text-lg font-bold text-zinc-950">Reservation Summary</h3>
+                  <p className="text-xs text-zinc-500">Ready for confirmation</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowConfirmationDrawer(false)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 transition"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Stay details */}
-            <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-2 text-sm">
-              <div className="flex justify-between text-zinc-400">
+            <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1.5 text-xs">
+              <div className="flex justify-between text-zinc-600">
                 <span>Check-in:</span>
-                <span className="text-white font-medium">{checkIn} (from 14:00)</span>
+                <span className="text-zinc-900 font-semibold">{checkIn} (from 14:00)</span>
               </div>
-              <div className="flex justify-between text-zinc-400">
+              <div className="flex justify-between text-zinc-600">
                 <span>Check-out:</span>
-                <span className="text-white font-medium">{checkOut} (until 11:00)</span>
+                <span className="text-zinc-900 font-semibold">{checkOut} (until 11:00)</span>
               </div>
-              <div className="flex justify-between text-zinc-400">
-                <span>Duration:</span>
-                <span className="text-[#c5a880] font-semibold">{nightsCount} Nights</span>
+              <div className="flex justify-between text-zinc-600">
+                <span>Stay Duration:</span>
+                <span className="text-[#b38235] font-bold">{nightsCount} Nights</span>
+              </div>
+              <div className="flex justify-between text-zinc-600">
+                <span>Guests:</span>
+                <span className="text-zinc-900 font-semibold">{totalGuests} People</span>
               </div>
             </div>
 
             {/* Selected Rooms List */}
             <div>
-              <h4 className="text-xs uppercase tracking-wider text-zinc-400 font-semibold mb-2">
+              <h4 className="text-xs uppercase tracking-wider text-zinc-500 font-bold mb-2">
                 Selected Rooms ({selectedRoomsList.length})
               </h4>
-              <div className="space-y-2 max-h-48 overflow-y-auto">
+              <div className="space-y-1.5 max-h-44 overflow-y-auto">
                 {selectedRoomsList.map((room) => (
                   <div
                     key={room.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-zinc-900/50 border border-zinc-800/80 text-sm"
+                    className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-50 border border-zinc-200/80 text-xs"
                   >
                     <div>
-                      <span className="text-xs text-[#c5a880] font-bold mr-2">Room {room.room_number}</span>
-                      <span className="text-white font-medium">{room.name}</span>
+                      <span className="font-bold text-[#b38235] mr-1.5">Room {room.room_number}</span>
+                      <span className="font-medium text-zinc-800">{room.name}</span>
                     </div>
-                    <span className="text-zinc-300 font-bold">
+                    <span className="font-bold text-zinc-900">
                       ${(Number(room.room_price) * nightsCount).toFixed(0)}
                     </span>
                   </div>
@@ -365,28 +355,28 @@ export default function CustomerBookingPage() {
             </div>
 
             {/* Total Calculation */}
-            <div className="p-4 rounded-xl bg-[#090d12] border border-[#c5a880]/30 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-amber-50/60 border border-[#b38235]/30 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase text-zinc-400 font-medium">Estimated Total</p>
-                <p className="text-xs text-zinc-500">Includes all {nightsCount} nights</p>
+                <p className="text-xs uppercase font-bold text-zinc-700">Estimated Total</p>
+                <p className="text-[11px] text-zinc-500">For {nightsCount} nights</p>
               </div>
-              <span className="text-3xl font-bold text-[#c5a880]">
+              <span className="text-2xl font-extrabold text-[#b38235]">
                 ${totalAmount.toFixed(0)}
               </span>
             </div>
 
-            {/* Info notice about confirmation step */}
-            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-blue-950/40 border border-blue-500/30 text-xs text-blue-200">
-              <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+            {/* Next Step Guide */}
+            <div className="flex items-start gap-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
+              <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
               <span>
-                You have reached the reservation summary! Tell me what fields/content you want on the final confirmation step (e.g. Guest Name, NIC, Phone, Advance deposit) and we will plug it in right here!
+                Tell me what fields you would like to include on the confirmation page (e.g. Guest Name, NIC, Phone, Email, Payment options) and we will plug them right in!
               </span>
             </div>
 
-            {/* Close / Action button */}
+            {/* Close Button */}
             <button
               onClick={() => setShowConfirmationDrawer(false)}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#b38235] to-[#c5a880] text-black font-bold text-sm tracking-wide hover:from-[#c5a880] hover:to-[#dfc7a7] transition-all"
+              className="w-full py-2.5 rounded-xl bg-zinc-900 text-white font-bold text-xs tracking-wide hover:bg-black transition-all"
             >
               Close & Continue Browsing
             </button>
