@@ -1,3 +1,6 @@
+"use client";
+
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Phone, Mail, MapPin, MessageSquare } from "lucide-react";
 import styles from "./Footer.module.css";
@@ -21,7 +24,11 @@ function FacebookIcon({ size = 18 }: { size?: number }) {
 }
 
 export default function Footer() {
-  const currentYear = new Date().getFullYear();
+  const [currentYear, setCurrentYear] = useState<number>(2025);
+
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
 
   return (
     <footer className={styles.footer} role="contentinfo" id="main-footer">
