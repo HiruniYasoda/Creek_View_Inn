@@ -24,12 +24,16 @@ export default function RoomGalleryModal({
 
   if (!room) return null;
 
-  const validRoomImages = (room.image_urls && room.image_urls.length > 0 && !room.image_urls[0].startsWith('/images/'))
-    ? room.image_urls
+  const validRoomImages = (room.image_drive_ids && room.image_drive_ids.length > 0)
+    ? room.image_drive_ids
     : fallbackImages;
 
   const images = validRoomImages.length > 0 ? validRoomImages : fallbackImages;
   const isFamily = room.capacity >= 4;
+
+  const amenitiesList = typeof room.amenities === "string"
+    ? room.amenities.split(",").map((s) => s.trim()).filter(Boolean)
+    : [];
 
   const nextImage = () => {
     setActiveImageIdx((prev) => (prev + 1) % images.length);
@@ -127,9 +131,9 @@ export default function RoomGalleryModal({
             
             <div className="text-left sm:text-right">
               <span className="text-2xl font-extrabold text-[#b38235]">
-                ${Number(room.room_price).toFixed(0)}
+                Rs. {Number(room.price_per_night || 0).toLocaleString()}
               </span>
-              <span className="text-xs text-zinc-500 ml-1">/ night</span>
+              <span className="text-xs text-zinc-500 ml-1">LKR / night</span>
             </div>
           </div>
 
@@ -148,7 +152,7 @@ export default function RoomGalleryModal({
                 <Bed className="w-3.5 h-3.5 text-[#b38235]" />
                 <span>Bedding</span>
               </div>
-              <p className="font-bold text-zinc-900">{isFamily ? "2 Queen Beds" : "1 King Bed"}</p>
+              <p className="font-bold text-zinc-900">{isFamily ? "Family Beds" : "Double Bed"}</p>
             </div>
 
             <div className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
@@ -170,14 +174,14 @@ export default function RoomGalleryModal({
             </p>
           </div>
 
-          {/* Facilities */}
+          {/* Amenities */}
           <div>
             <h4 className="text-xs uppercase tracking-wider text-zinc-500 font-semibold mb-2">
               Room Amenities & Features
             </h4>
             <div className="flex flex-wrap gap-1.5">
-              {room.facilities && room.facilities.length > 0 ? (
-                room.facilities.map((facility, index) => (
+              {amenitiesList.length > 0 ? (
+                amenitiesList.map((facility, index) => (
                   <span
                     key={index}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs bg-zinc-50 text-zinc-700 border border-zinc-200"
@@ -187,7 +191,7 @@ export default function RoomGalleryModal({
                   </span>
                 ))
               ) : (
-                <span className="text-xs text-zinc-400">Balcony, Wi-Fi, King Bed, Mountain Air</span>
+                <span className="text-xs text-zinc-400">Balcony, Wi-Fi, Hot Water, Mountain View</span>
               )}
             </div>
           </div>

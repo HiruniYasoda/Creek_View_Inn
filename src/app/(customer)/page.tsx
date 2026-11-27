@@ -107,7 +107,7 @@ export default function CustomerBookingPage() {
   // Calculate total amount
   const totalAmount = useMemo(() => {
     const selectedRooms = rooms.filter((r) => selectedRoomIds.includes(r.id));
-    const perNightTotal = selectedRooms.reduce((acc, r) => acc + Number(r.room_price), 0);
+    const perNightTotal = selectedRooms.reduce((acc, r) => acc + Number(r.price_per_night || 0), 0);
     return perNightTotal * nightsCount;
   }, [rooms, selectedRoomIds, nightsCount]);
 
@@ -347,7 +347,7 @@ export default function CustomerBookingPage() {
                       <span className="font-medium text-zinc-800">{room.name}</span>
                     </div>
                     <span className="font-bold text-zinc-900">
-                      ${(Number(room.room_price) * nightsCount).toFixed(0)}
+                      Rs. {(Number(room.price_per_night || 0) * nightsCount).toLocaleString()} LKR
                     </span>
                   </div>
                 ))}

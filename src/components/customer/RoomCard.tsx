@@ -25,12 +25,16 @@ export default function RoomCard({
   const isFamily = room.capacity >= 4;
   
   // Safe image URL resolver
-  const imageUrl = (room.image_urls && room.image_urls.length > 0 && !room.image_urls[0].startsWith('/images/'))
-    ? room.image_urls[0]
+  const imageUrl = (room.image_drive_ids && room.image_drive_ids.length > 0)
+    ? room.image_drive_ids[0]
     : fallbackImage;
 
-  const pricePerNight = Number(room.room_price);
+  const pricePerNight = Number(room.price_per_night || 0);
   const totalPrice = pricePerNight * (nightsCount > 0 ? nightsCount : 1);
+
+  const amenitiesList = typeof room.amenities === "string"
+    ? room.amenities.split(",").map((s) => s.trim()).filter(Boolean)
+    : [];
 
   return (
     <div
@@ -79,7 +83,7 @@ export default function RoomCard({
       {/* Room Details Content */}
       <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
         <div>
-          {/* Floor & Capacity (Total count of people) */}
+          {/* Floor & Capacity */}
           <div className="flex items-center justify-between text-[11px] text-zinc-500 mb-1">
             <span className="font-medium text-zinc-600">{room.floor}</span>
             <span className="flex items-center gap-1 font-semibold text-zinc-700">
@@ -93,9 +97,9 @@ export default function RoomCard({
             {room.name}
           </h3>
 
-          {/* Compact Facilities Pills */}
+          {/* Amenities Pills */}
           <div className="mt-2 flex flex-wrap gap-1">
-            {room.facilities && room.facilities.slice(0, 3).map((facility, idx) => (
+            {amenitiesList.slice(0, 3).map((facility, idx) => (
               <span
                 key={idx}
                 className="px-1.5 py-0.5 rounded text-[10px] bg-zinc-100 text-zinc-600 font-medium border border-zinc-200/60"
@@ -103,9 +107,9 @@ export default function RoomCard({
                 {facility}
               </span>
             ))}
-            {room.facilities && room.facilities.length > 3 && (
+            {amenitiesList.length > 3 && (
               <span className="px-1 py-0.5 text-[10px] text-[#b38235] font-semibold">
-                +{room.facilities.length - 3}
+                +{amenitiesList.length - 3}
               </span>
             )}
           </div>
@@ -116,18 +120,18 @@ export default function RoomCard({
           <div className="flex items-baseline justify-between mb-2.5">
             <div>
               <span className="text-base font-extrabold text-zinc-950">
-                ${pricePerNight.toFixed(0)}
+                Rs. {pricePerNight.toLocaleString()}
               </span>
-              <span className="text-[11px] text-zinc-500 ml-1">/ night</span>
+              <span className="text-[11px] text-zinc-500 ml-1">LKR / night</span>
             </div>
             {nightsCount > 1 && (
               <span className="text-[11px] font-semibold text-zinc-600">
-                ${totalPrice.toFixed(0)} ({nightsCount}n)
+                Rs. {totalPrice.toLocaleString()} ({nightsCount}n)
               </span>
             )}
           </div>
 
-          {/* Compact Action Buttons */}
+          {/* Action Buttons */}
           <div className="grid grid-cols-2 gap-1.5">
             <button
               onClick={() => onViewDetails(room)}
@@ -159,7 +163,6 @@ export default function RoomCard({
             </button>
           </div>
         </div>
-
       </div>
     </div>
   );
