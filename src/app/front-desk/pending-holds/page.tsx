@@ -336,11 +336,24 @@ export default function PendingHoldsQueuePage() {
 
                   <div>
                     <div className={styles.metaLabel}>Stay Dates & Guests</div>
-                    <div style={{ fontSize: "0.88rem", fontWeight: 600 }}>
-                      {order.check_in} → {order.check_out}
-                    </div>
-                    <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.15rem" }}>
-                      {order.nights} {order.nights === 1 ? "Night" : "Nights"} · {order.guests_count} Guests
+                    <div className={styles.dateList}>
+                      <div className={styles.dateRow}>
+                        <span className={styles.dateLabel}>Planned Check-In</span>
+                        <span className={styles.dateColon}>:</span>
+                        <span className={styles.dateValue}>{order.check_in}</span>
+                      </div>
+                      <div className={styles.dateRow}>
+                        <span className={styles.dateLabel}>Planned Check-Out</span>
+                        <span className={styles.dateColon}>:</span>
+                        <span className={styles.dateValue}>{order.check_out}</span>
+                      </div>
+                      <div className={styles.dateRow}>
+                        <span className={styles.dateLabel}>Stay & Guests</span>
+                        <span className={styles.dateColon}>:</span>
+                        <span className={styles.dateValue}>
+                          {order.nights} {order.nights === 1 ? "Night" : "Nights"} · {order.guests_count} Guests
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -435,9 +448,22 @@ export default function PendingHoldsQueuePage() {
                       <span className={styles.nicTag}>NIC: {expired.guest_nic}</span>
                     </div>
                     <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "0.35rem" }}>
-                      Rooms: <strong>{expired.room_labels.join(", ")}</strong> · Dates: {expired.check_in} →{" "}
-                      {expired.check_out} · Order Total:{" "}
+                      Rooms: <strong>{expired.room_labels.join(", ")}</strong> · Order Total:{" "}
                       <strong>{expired.total_price.toLocaleString()} LKR</strong>
+                    </div>
+                    <div className={styles.dateList} style={{ marginTop: "0.35rem" }}>
+                      <div className={styles.dateRow}>
+                        <span className={styles.dateLabel}>Planned Check-In</span>
+                        <span className={styles.dateColon}>:</span>
+                        <span className={styles.dateValue}>{expired.check_in}</span>
+                      </div>
+                      <div className={styles.dateRow}>
+                        <span className={styles.dateLabel}>Planned Check-Out</span>
+                        <span className={styles.dateColon}>:</span>
+                        <span className={styles.dateValue}>
+                          {expired.check_out} ({expired.nights} {expired.nights === 1 ? "Night" : "Nights"})
+                        </span>
+                      </div>
                     </div>
                     <div className={styles.expiredReason}>
                       {expired.expired_reason || "System auto-removed after 5 hours · Rooms freed"}
