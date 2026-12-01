@@ -12,7 +12,11 @@ import {
   X,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
-import type { FrontDeskRoomItem, ManualBookPayload } from "@/components/front-desk/frontDeskTypes";
+import type {
+  FrontDeskReservationItem,
+  FrontDeskRoomItem,
+  ManualBookPayload,
+} from "@/components/front-desk/frontDeskTypes";
 import QuickAvailabilityFilter from "@/components/front-desk/QuickAvailabilityFilter";
 import {
   ManualBookRoomModal,
@@ -62,13 +66,22 @@ export default function FrontDeskLanding() {
   const [bookModalOpen, setBookModalOpen] = useState(false);
   const [checkOutModalOpen, setCheckOutModalOpen] = useState(false);
   const [focusedRoom, setFocusedRoom] = useState<FrontDeskRoomItem | null>(null);
+  const [prefillDates, setPrefillDates] = useState<{ checkIn?: string; checkOut?: string }>({});
   const [viewRoomModalTarget, setViewRoomModalTarget] = useState<FrontDeskRoomItem | null>(null);
-  const [inspectRoomModalTarget, setInspectRoomModalTarget] = useState<FrontDeskRoomItem | null>(null);
+  const [inspectModalState, setInspectModalState] = useState<{
+    room: FrontDeskRoomItem;
+    reservations: FrontDeskReservationItem[];
+  } | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState("");
 
-  // Open manual booking dialog optionally targeting a specific suite
-  const openManualBook = (room: FrontDeskRoomItem | null = null) => {
+  // Open manual booking dialog optionally targeting a specific suite & filtered dates
+  const openManualBook = (
+    room: FrontDeskRoomItem | null = null,
+    checkIn?: string,
+    checkOut?: string
+  ) => {
     setFocusedRoom(room);
+    setPrefillDates({ checkIn, checkOut });
     setBookModalOpen(true);
   };
 
@@ -212,9 +225,11 @@ export default function FrontDeskLanding() {
       <QuickAvailabilityFilter
         rooms={rooms}
         orders={orders}
-        onQuickBookRoom={(room) => openManualBook(room)}
+        onQuickBookRoom={(room, checkIn, checkOut) => openManualBook(room, checkIn, checkOut)}
         onViewRoom={(room) => setViewRoomModalTarget(room)}
-        onInspectRoom={(room) => setInspectRoomModalTarget(room)}
+        onInspectRoom={(room, matchedReservations) =>
+          setInspectModalState({ room, reservations: matchedReservations })
+        }
       />
 
       {/* Front-End Action Dialogs */}
@@ -222,6 +237,8 @@ export default function FrontDeskLanding() {
         isOpen={bookModalOpen}
         rooms={rooms}
         preselectedRoom={focusedRoom}
+        defaultCheckIn={prefillDates.checkIn}
+        defaultCheckOut={prefillDates.checkOut}
         onClose={() => setBookModalOpen(false)}
         onPreviewBook={handleManualBook}
       />
@@ -241,17 +258,9 @@ export default function FrontDeskLanding() {
       />
 
       <InspectRoomReservationsModal
-        room={inspectRoomModalTarget}
-        roomReservations={
-          inspectRoomModalTarget
-            ? orders.filter(
-                (o) =>
-                  (o.status === "pending" || o.status === "confirmed") &&
-                  o.room_ids.includes(inspectRoomModalTarget.id)
-              )
-            : []
-        }
-        onClose={() => setInspectRoomModalTarget(null)}
+        room={inspectModalState?.room || null}
+        roomReservations={inspectModalState?.reservations || []}
+        onClose={() => setInspectModalState(null)}
         onCancelAll={(roomId) => {
           const res = cancelAllForRoom(roomId);
           setFeedbackMsg(res.message);

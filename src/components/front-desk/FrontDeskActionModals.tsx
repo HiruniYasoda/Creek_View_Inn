@@ -9,6 +9,8 @@ interface BookRoomModalProps {
   isOpen: boolean;
   rooms: FrontDeskRoomItem[];
   preselectedRoom: FrontDeskRoomItem | null;
+  defaultCheckIn?: string;
+  defaultCheckOut?: string;
   onClose: () => void;
   onPreviewBook: (payload: ManualBookPayload) => void;
 }
@@ -20,6 +22,8 @@ export function ManualBookRoomModal({
   isOpen,
   rooms,
   preselectedRoom,
+  defaultCheckIn,
+  defaultCheckOut,
   onClose,
   onPreviewBook,
 }: BookRoomModalProps) {
@@ -32,14 +36,16 @@ export function ManualBookRoomModal({
   const [checkOut, setCheckOut] = useState("");
   const [paymentMode, setPaymentMode] = useState<"cash_paid" | "bank_hold">("cash_paid");
 
-  // Sync preselected room when modal opens
+  // Sync preselected room & filter dates when modal opens
   useEffect(() => {
     if (isOpen) {
       const firstAvailable = rooms.find((r) => r.live_status === "available") || rooms[0];
       setRoomId(preselectedRoom?.id || firstAvailable?.id || "");
+      if (defaultCheckIn) setCheckIn(defaultCheckIn);
+      if (defaultCheckOut) setCheckOut(defaultCheckOut);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, preselectedRoom]);
+  }, [isOpen, preselectedRoom, defaultCheckIn, defaultCheckOut]);
 
   if (!isOpen) return null;
 
