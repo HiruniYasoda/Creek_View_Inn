@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -14,12 +14,12 @@ import {
   Hourglass,
   X,
   Settings,
+  RotateCcw,
 } from "lucide-react";
+import { useFrontDesk } from "@/context/FrontDeskContext";
 import {
-  DEFAULT_FRONT_DESK_SETTINGS,
-  PREVIEW_RESERVATIONS,
+  findOrderConflicts,
   type FrontDeskReservationItem,
-  type FrontDeskSettingsPreview,
   type ReservationStatus,
 } from "@/components/front-desk/frontDeskTypes";
 import {
@@ -27,37 +27,6 @@ import {
   HoldSettingsModal,
 } from "@/components/front-desk/ReservationModals";
 import styles from "./page.module.css";
-
-/**
- * Helper to compute overlapping room/date conflicts for a target booking against the full queue.
- */
-function findBookingConflicts(
-  target: FrontDeskReservationItem,
-  allBookings: FrontDeskReservationItem[]
-) {
-  const competingHolds: FrontDeskReservationItem[] = [];
-  const confirmedConflicts: FrontDeskReservationItem[] = [];
-
-  allBookings.forEach((other) => {
-    if (other.id === target.id || other.status === "cancelled") return;
-
-    // Date overlap check: targetCheckIn < otherCheckOut && targetCheckOut > otherCheckIn
-    const datesOverlap = target.check_in < other.check_out && target.check_out > other.check_in;
-    if (!datesOverlap) return;
-
-    // Shared room overlap check
-    const roomsOverlap = target.room_ids.some((rid) => other.room_ids.includes(rid));
-    if (!roomsOverlap) return;
-
-    if (other.status === "confirmed") {
-      confirmedConflicts.push(other);
-    } else if (other.status === "pending") {
-      competingHolds.push(other);
-    }
-  });
-
-  return { competingHolds, confirmedConflicts };
-}
 
 /**
  * Helper to format remaining hold minutes into human-readable timer label and urgency level.
@@ -80,50 +49,48 @@ function formatHoldTimer(minutesRemaining?: number) {
 
 /**
  * Front Desk Reservations & Payment Verification Page UI.
+ * Synchronized with FrontDeskContext so Confirm, Reject/Cancel, and Restore actions
+ * update live suite availability on the Front Desk Landing page.
  */
 export default function FrontDeskReservationsPage() {
-  // Local UI state for reservations list, filters, settings, and active modals
-  const [reservations, setReservations] = useState<FrontDeskReservationItem[]>(PREVIEW_RESERVATIONS);
+  const {
+    orders,
+    settings,
+    confirmOrder,
+    rejectOrder,
+    restoreExpiredOrder,
+    extendOrderHold,
+    updateSettings,
+  } = useFrontDesk();
+
   const [statusFilter, setStatusFilter] = useState<"all" | ReservationStatus>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [settings, setSettings] = useState<FrontDeskSettingsPreview>(DEFAULT_FRONT_DESK_SETTINGS);
   const [confirmTarget, setConfirmTarget] = useState<FrontDeskReservationItem | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
-
-  // Simulate ticking countdown timer every minute on client mount
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setReservations((prev) =>
-        prev.map((item) =>
-          item.status === "pending" && typeof item.hold_minutes_remaining === "number"
-            ? { ...item, hold_minutes_remaining: item.hold_minutes_remaining - 1 }
-            : item
-        )
-      );
-    }, 60000);
-    return () => clearInterval(interval);
-  }, []);
+  const [feedbackIsError, setFeedbackIsError] = useState(false);
 
   // Compute summary stats for header cards
   const stats = useMemo(() => {
-    const pending = reservations.filter((r) => r.status === "pending");
-    const confirmed = reservations.filter((r) => r.status === "confirmed");
+    const pending = orders.filter((r) => r.status === "pending");
+    const confirmed = orders.filter((r) => r.status === "confirmed");
+    const cancelled = orders.filter((r) => r.status === "cancelled");
     const conflictingPending = pending.filter(
-      (r) => findBookingConflicts(r, reservations).competingHolds.length > 0
+      (r) => findOrderConflicts(r, orders).competingHolds.length > 0
     );
     return {
-      total: reservations.length,
+      total: orders.length,
       pendingCount: pending.length,
       confirmedCount: confirmed.length,
+      cancelledCount: cancelled.length,
       conflictCount: conflictingPending.length,
     };
-  }, [reservations]);
+  }, [orders]);
 
   // Filter reservations by active tab and search query (Ref, Guest Name, NIC, Phone)
   const displayedReservations = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    return reservations.filter((item) => {
+    return orders.filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (!query) return true;
       return (
@@ -133,55 +100,35 @@ export default function FrontDeskReservationsPage() {
         item.guest_phone.toLowerCase().includes(query)
       );
     });
-  }, [reservations, statusFilter, searchQuery]);
+  }, [orders, statusFilter, searchQuery]);
 
-  // Confirm reservation after verification modal & release competing holds if checked
+  // Confirm reservation after verification modal & sync availability
   const handleConfirmBooking = (bookingId: string, releaseCompetingIds: string[]) => {
-    setReservations((prev) =>
-      prev.map((item) => {
-        if (item.id === bookingId) {
-          return { ...item, status: "confirmed", hold_minutes_remaining: undefined };
-        }
-        if (releaseCompetingIds.includes(item.id)) {
-          return {
-            ...item,
-            status: "cancelled",
-            special_requests: "[Auto-released after verified competing guest confirmation]",
-          };
-        }
-        return item;
-      })
-    );
-    const confirmedItem = reservations.find((r) => r.id === bookingId);
+    const res = confirmOrder(bookingId, releaseCompetingIds);
     setConfirmTarget(null);
-    setFeedbackMsg(
-      `Confirmed ${confirmedItem?.booking_reference || "reservation"}${
-        releaseCompetingIds.length > 0 ? ` and released ${releaseCompetingIds.length} competing hold(s).` : "."
-      }`
-    );
+    setFeedbackIsError(!res.ok);
+    setFeedbackMsg(res.message);
   };
 
-  // Add +2 hours (120 mins) onto an active pending hold
+  // Add +2 hours onto an active pending hold
   const handleExtendHold = (bookingId: string) => {
-    setReservations((prev) =>
-      prev.map((item) =>
-        item.id === bookingId
-          ? {
-              ...item,
-              hold_minutes_remaining: Math.max(0, item.hold_minutes_remaining ?? 0) + 120,
-            }
-          : item
-      )
-    );
-    setFeedbackMsg("Extended hold timer by +2 hours.");
+    const res = extendOrderHold(bookingId, 2);
+    setFeedbackIsError(!res.ok);
+    setFeedbackMsg(res.message);
   };
 
-  // Cancel / reject an unconfirmed pending hold immediately
+  // Cancel / reject an unconfirmed hold & sync availability back to Available
   const handleRejectHold = (bookingId: string) => {
-    setReservations((prev) =>
-      prev.map((item) => (item.id === bookingId ? { ...item, status: "cancelled" } : item))
-    );
-    setFeedbackMsg("Hold cancelled and room unlocked.");
+    const res = rejectOrder(bookingId);
+    setFeedbackIsError(!res.ok);
+    setFeedbackMsg(res.message);
+  };
+
+  // Restore a cancelled / expired reservation back into Pending Holds & sync availability
+  const handleRestoreHold = (bookingId: string) => {
+    const res = restoreExpiredOrder(bookingId);
+    setFeedbackIsError(!res.ok);
+    setFeedbackMsg(res.message);
   };
 
   // Build WhatsApp contact link for officer to call/message guest
@@ -194,7 +141,7 @@ export default function FrontDeskReservationsPage() {
   };
 
   const activeConflicts = confirmTarget
-    ? findBookingConflicts(confirmTarget, reservations)
+    ? findOrderConflicts(confirmTarget, orders)
     : { competingHolds: [], confirmedConflicts: [] };
 
   return (
@@ -271,7 +218,19 @@ export default function FrontDeskReservationsPage() {
 
       {/* Action Feedback Banner */}
       {feedbackMsg && (
-        <div className={styles.feedbackBanner} role="status">
+        <div
+          className={styles.feedbackBanner}
+          style={
+            feedbackIsError
+              ? {
+                  backgroundColor: "rgba(220, 38, 38, 0.12)",
+                  borderColor: "rgba(220, 38, 38, 0.35)",
+                  color: "#dc2626",
+                }
+              : undefined
+          }
+          role="status"
+        >
           <span>{feedbackMsg}</span>
           <button
             type="button"
@@ -295,7 +254,7 @@ export default function FrontDeskReservationsPage() {
               className={`${styles.tabBtn} ${statusFilter === "all" ? styles.tabBtnActive : ""}`}
               id="res-tab-all"
             >
-              All ({reservations.length})
+              All ({orders.length})
             </button>
             <button
               type="button"
@@ -319,7 +278,7 @@ export default function FrontDeskReservationsPage() {
               className={`${styles.tabBtn} ${statusFilter === "cancelled" ? styles.tabBtnActive : ""}`}
               id="res-tab-cancelled"
             >
-              <XCircle size={13} /> Cancelled ({reservations.filter((r) => r.status === "cancelled").length})
+              <XCircle size={13} /> Cancelled ({stats.cancelledCount})
             </button>
           </div>
 
@@ -343,7 +302,7 @@ export default function FrontDeskReservationsPage() {
               <tr>
                 <th>Ref, Guest & NIC</th>
                 <th>Contact & WhatsApp</th>
-                <th>Stay Dates</th>
+                <th>Planned Check-In / Out</th>
                 <th>Suites & Order Price</th>
                 <th>Hold Timer & Status</th>
                 <th>Officer Actions</th>
@@ -358,7 +317,7 @@ export default function FrontDeskReservationsPage() {
                 </tr>
               ) : (
                 displayedReservations.map((item) => {
-                  const conflicts = findBookingConflicts(item, reservations);
+                  const conflicts = findOrderConflicts(item, orders);
                   const timerInfo =
                     item.status === "pending" ? formatHoldTimer(item.hold_minutes_remaining) : null;
                   const timerClass = timerInfo
@@ -406,10 +365,16 @@ export default function FrontDeskReservationsPage() {
                         </a>
                       </td>
 
-                      {/* Column 3: Dates & Nights */}
+                      {/* Column 3: Separated Planned Check-In & Out */}
                       <td>
-                        <div>In: <strong>{item.check_in}</strong></div>
-                        <div>Out: <strong>{item.check_out}</strong></div>
+                        <div style={{ fontSize: "0.82rem" }}>
+                          <span style={{ color: "var(--text-muted)" }}>Planned Check-In:</span>{" "}
+                          <strong>{item.check_in}</strong>
+                        </div>
+                        <div style={{ fontSize: "0.82rem", marginTop: "0.15rem" }}>
+                          <span style={{ color: "var(--text-muted)" }}>Planned Check-Out:</span>{" "}
+                          <strong>{item.check_out}</strong>
+                        </div>
                         <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
                           {item.nights} {item.nights === 1 ? "Night" : "Nights"}
                         </div>
@@ -437,6 +402,7 @@ export default function FrontDeskReservationsPage() {
                           {item.status === "pending" && <span className={styles.statusPending}>Pending</span>}
                           {item.status === "confirmed" && <span className={styles.statusConfirmed}>Confirmed</span>}
                           {item.status === "cancelled" && <span className={styles.statusCancelled}>Cancelled</span>}
+                          {item.status === "checked_out" && <span className={styles.statusCancelled}>Checked Out</span>}
 
                           {timerInfo && (
                             <span className={timerClass}>
@@ -472,15 +438,39 @@ export default function FrontDeskReservationsPage() {
                               type="button"
                               onClick={() => handleRejectHold(item.id)}
                               className={`${styles.iconAction} ${styles.btnReject}`}
-                              title="Reject & Unlock Room"
+                              title="Cancel & Unlock Room"
                               id={`res-reject-${item.booking_reference}`}
                             >
-                              <X size={14} /> Release
+                              <X size={14} /> Cancel
+                            </button>
+                          </div>
+                        ) : item.status === "confirmed" ? (
+                          <div className={styles.actionsRow}>
+                            <button
+                              type="button"
+                              onClick={() => handleRejectHold(item.id)}
+                              className={`${styles.iconAction} ${styles.btnReject}`}
+                              title="Cancel Reservation & Free Room"
+                              id={`res-cancel-confirmed-${item.booking_reference}`}
+                            >
+                              <X size={14} /> Cancel
+                            </button>
+                          </div>
+                        ) : item.status === "cancelled" ? (
+                          <div className={styles.actionsRow}>
+                            <button
+                              type="button"
+                              onClick={() => handleRestoreHold(item.id)}
+                              className={`${styles.iconAction} ${styles.btnExtend}`}
+                              title="Restore Hold & Reserve Suite"
+                              id={`res-restore-${item.booking_reference}`}
+                            >
+                              <RotateCcw size={14} /> Restore
                             </button>
                           </div>
                         ) : (
                           <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                            {item.status === "confirmed" ? "Stay Verified" : "Hold Released"}
+                            Checked Out
                           </span>
                         )}
                       </td>
@@ -507,7 +497,8 @@ export default function FrontDeskReservationsPage() {
         settings={settings}
         onClose={() => setSettingsModalOpen(false)}
         onSave={(updated) => {
-          setSettings(updated);
+          updateSettings(updated);
+          setFeedbackIsError(false);
           setFeedbackMsg(
             `Preview settings saved: WhatsApp ${updated.whatsapp_number}, Hold window ${updated.hold_duration_hours}h.`
           );
