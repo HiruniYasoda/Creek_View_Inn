@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${plusJakartaSans.variable} font-sans antialiased`} suppressHydrationWarning>
-      <body className="min-h-full flex flex-col bg-slate-900 text-slate-100">
+      <body className="min-h-full flex flex-col">
         <ThemeProvider>
           {children}
         </ThemeProvider>
