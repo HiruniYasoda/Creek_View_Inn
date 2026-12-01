@@ -127,10 +127,16 @@ export default function FrontDeskLanding() {
           </p>
         </div>
 
-        <div className={styles.shiftBadge}>
-          <Clock size={15} />
+        {/* Attention-catching gold alert button leading to active Pending Holds page */}
+        <Link
+          href="/front-desk/pending-holds"
+          className={styles.pendingAlertBtn}
+          id="landing-pending-holds-alert-btn"
+        >
+          <Clock size={16} />
           <span>{pendingHoldsCount} Pending Holds Awaiting Review</span>
-        </div>
+          <ArrowRight size={15} />
+        </Link>
       </section>
 
       {/* Optional Confirmation Toast Banner */}
