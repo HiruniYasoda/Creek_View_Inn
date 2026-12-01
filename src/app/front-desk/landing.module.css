@@ -1,0 +1,167 @@
+/* Front Desk Landing Page container & spacing */
+.landingWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* Simple header strip introducing the workspace */
+.heroStrip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.25rem;
+  padding: 1.75rem 2rem;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--primary-gold);
+  margin-bottom: 0.35rem;
+}
+
+.pageTitle {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 0.3rem;
+  line-height: 1.2;
+}
+
+.pageSubtitle {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.shiftBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--radius-full);
+  background-color: var(--accent-forest-light);
+  color: var(--accent-forest);
+  border: 1px solid var(--accent-forest-border);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Toast notification banner for preview actions */
+.feedbackBanner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-forest-light);
+  border: 1px solid var(--accent-forest-border);
+  color: var(--accent-forest);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* Core 3 Primary Action Cards (Book Room, Check Out, Reservations) */
+.actionsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+}
+
+.actionCard {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.65rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  transition: var(--transition);
+}
+
+.actionCard:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary-gold-border);
+  box-shadow: var(--shadow-md);
+}
+
+.iconBoxGold,
+.iconBoxForest,
+.iconBoxSlate {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.9rem;
+}
+
+.iconBoxGold {
+  background-color: var(--primary-gold-light);
+  color: var(--primary-gold);
+  border: 1px solid var(--primary-gold-border);
+}
+
+.iconBoxForest {
+  background-color: var(--accent-forest-light);
+  color: var(--accent-forest);
+  border: 1px solid var(--accent-forest-border);
+}
+
+.iconBoxSlate {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+
+.actionTitle {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 0.4rem;
+}
+
+.actionDesc {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.actionFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.actionButton {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .actionsGrid {
+    grid-template-columns: 1fr;
+  }
+  .heroStrip {
+    padding: 1.25rem;
+  }
+}
