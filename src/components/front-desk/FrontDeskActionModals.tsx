@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { X, BedDouble, LogOut, Info, CheckCircle2 } from "lucide-react";
-import type { FrontDeskRoomItem } from "./frontDeskTypes";
+import type { FrontDeskRoomItem, ManualBookPayload } from "./frontDeskTypes";
 import styles from "./FrontDeskActionModals.module.css";
 
 interface BookRoomModalProps {
@@ -10,7 +10,7 @@ interface BookRoomModalProps {
   rooms: FrontDeskRoomItem[];
   preselectedRoom: FrontDeskRoomItem | null;
   onClose: () => void;
-  onPreviewBook: (roomId: string, guestName: string) => void;
+  onPreviewBook: (payload: ManualBookPayload) => void;
 }
 
 /**
@@ -38,14 +38,23 @@ export function ManualBookRoomModal({
       const firstAvailable = rooms.find((r) => r.live_status === "available") || rooms[0];
       setRoomId(preselectedRoom?.id || firstAvailable?.id || "");
     }
-  }, [isOpen, preselectedRoom, rooms]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, preselectedRoom]);
 
   if (!isOpen) return null;
 
-  // Handle UI-only submission preview
+  // Handle manual booking submission through shared FrontDeskContext
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onPreviewBook(roomId, guestName.trim() || "Walk-In Guest");
+    onPreviewBook({
+      roomId,
+      guestName: guestName.trim() || "Walk-In Guest",
+      guestNic,
+      guestPhone,
+      checkIn,
+      checkOut,
+      paymentMode,
+    });
     setGuestName("");
     setGuestPhone("");
     setGuestNic("");
