@@ -704,7 +704,7 @@ class MockQueryBuilder {
       for (const filter of this.filters) {
         data = data.filter(filter);
       }
-      
+
       // Perform join mock for bookings
       if (this.table === "bookings") {
         const roomsData = getLocalData("rooms");
@@ -919,14 +919,14 @@ const getSupabaseClient = () => {
   if (!supabaseUrl || !supabaseAnonKey) {
     return createMockSupabase() as any;
   }
-  
+
   const realSupabase = createClient(supabaseUrl, supabaseAnonKey);
-  
+
   return new Proxy(realSupabase, {
     get(target, prop) {
       if (prop === 'auth') {
         const realAuth = target.auth;
-        
+
         return new Proxy(realAuth, {
           get(authTarget, authProp) {
             if (authProp === 'getSession') {
@@ -997,7 +997,7 @@ const getSupabaseClient = () => {
                     }
                     return res;
                   }
-                  
+
                   return res;
                 } catch (err) {
                   if ((email === FD_USERNAME || email === "frontdesk_CVI") && password === FD_PASSWORD) {
@@ -1035,13 +1035,13 @@ const getSupabaseClient = () => {
                 return authTarget.signOut();
               };
             }
-            
+
             const val = authTarget[authProp as keyof typeof authTarget];
             return typeof val === 'function' ? val.bind(authTarget) : val;
           }
         });
       }
-      
+
       const val = target[prop as keyof typeof target];
       return typeof val === 'function' ? val.bind(target) : val;
     }
@@ -1054,9 +1054,9 @@ export const supabase = getSupabaseClient();
 // Admin client for backend API routes (bypasses RLS)
 export const supabaseAdmin = supabaseUrl && supabaseServiceKey
   ? createClient(supabaseUrl, supabaseServiceKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    })
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  })
   : supabase;
