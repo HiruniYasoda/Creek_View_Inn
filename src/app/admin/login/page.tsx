@@ -13,12 +13,13 @@ export default function AdminLogin() {
   const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // If already logged in, redirect to admin panel
+  // Redirect authenticated staff to their respective portal (/front-desk vs /admin)
   useEffect(() => {
     async function checkUser() {
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        router.push("/admin");
+        const role = (session.user as any)?.user_metadata?.role;
+        router.push(role === "front_desk" ? "/front-desk" : "/admin");
       }
     }
     checkUser();
@@ -40,7 +41,8 @@ export default function AdminLogin() {
       }
 
       if (data.session) {
-        router.push("/admin");
+        const role = (data.session.user as any)?.user_metadata?.role;
+        router.push(role === "front_desk" ? "/front-desk" : "/admin");
       }
     } catch (error: any) {
       console.error("Login error:", error);
