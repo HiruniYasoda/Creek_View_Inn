@@ -19,7 +19,17 @@ export interface FrontDeskRoomItem {
   current_ref?: string;
 }
 
-export type ReservationStatus = "pending" | "confirmed" | "cancelled";
+export type ReservationStatus = "pending" | "confirmed" | "cancelled" | "checked_out";
+
+export interface ManualBookPayload {
+  roomId: string;
+  guestName: string;
+  guestNic: string;
+  guestPhone: string;
+  checkIn: string;
+  checkOut: string;
+  paymentMode: "cash_paid" | "bank_hold";
+}
 
 export interface FrontDeskReservationItem {
   id: string;
@@ -112,7 +122,9 @@ export const PREVIEW_FRONT_DESK_ROOMS: FrontDeskRoomItem[] = [
     floor: "First Floor",
     capacity: 2,
     price_per_night: 8500,
-    live_status: "available",
+    live_status: "pending_hold",
+    current_guest: "Tharushi Wickramasinghe",
+    current_ref: "CVI-8514",
   },
   {
     id: "room-08",
@@ -134,7 +146,9 @@ export const PREVIEW_FRONT_DESK_ROOMS: FrontDeskRoomItem[] = [
     floor: "Second Floor",
     capacity: 2,
     price_per_night: 9000,
-    live_status: "available",
+    live_status: "pending_hold",
+    current_guest: "Tharushi Wickramasinghe",
+    current_ref: "CVI-8514",
   },
   {
     id: "room-10",
@@ -276,3 +290,35 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     status: "confirmed",
   },
 ];
+
+/**
+ * Shared conflict detector comparing a target reservation against all active confirmed
+ * and pending holds for overlapping room IDs and overlapping stay dates.
+ */
+export function findOrderConflicts(
+  target: FrontDeskReservationItem,
+  allOrders: FrontDeskReservationItem[]
+) {
+  const competingHolds: FrontDeskReservationItem[] = [];
+  const confirmedConflicts: FrontDeskReservationItem[] = [];
+
+  allOrders.forEach((other) => {
+    if (other.id === target.id || other.status === "cancelled" || other.status === "checked_out") {
+      return;
+    }
+
+    const datesOverlap = target.check_in < other.check_out && target.check_out > other.check_in;
+    if (!datesOverlap) return;
+
+    const roomsOverlap = target.room_ids.some((rid) => other.room_ids.includes(rid));
+    if (!roomsOverlap) return;
+
+    if (other.status === "confirmed") {
+      confirmedConflicts.push(other);
+    } else if (other.status === "pending") {
+      competingHolds.push(other);
+    }
+  });
+
+  return { competingHolds, confirmedConflicts };
+}
