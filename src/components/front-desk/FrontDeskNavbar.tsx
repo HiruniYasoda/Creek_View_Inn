@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import ThemeSwitcher from "./ThemeSwitcher";
 import styles from "./FrontDeskNavbar.module.css";
 
@@ -22,6 +24,13 @@ export default function FrontDeskNavbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
+
+  // Sign out active staff session and return to login screen
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push("/admin/login");
+  };
 
   // Monitor scroll position to morph header into the floating rounded glass pill
   useEffect(() => {
@@ -96,7 +105,7 @@ export default function FrontDeskNavbar() {
             ))}
           </nav>
 
-          {/* Right CTA & Theme Switcher */}
+          {/* Right CTA, Theme Switcher & Sign Out */}
           <div className={styles.cta}>
             <Link
               href="/front-desk/reservations"
@@ -105,6 +114,16 @@ export default function FrontDeskNavbar() {
             >
               View Queue
             </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className={`btn btn-secondary ${styles.ctaLink}`}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+              title="Log out Front Desk session"
+              id="front-desk-logout-btn"
+            >
+              <LogOut size={14} /> Log Out
+            </button>
             <ThemeSwitcher />
 
             {/* Responsive Hamburger Button */}
@@ -148,7 +167,7 @@ export default function FrontDeskNavbar() {
           </Link>
         ))}
 
-        <div style={{ marginTop: "1.5rem" }}>
+        <div style={{ marginTop: "1.5rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           <Link
             href="/front-desk/reservations"
             className="btn btn-primary"
@@ -157,6 +176,15 @@ export default function FrontDeskNavbar() {
           >
             View Queue
           </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="btn btn-secondary"
+            style={{ width: "100%", textAlign: "center" }}
+            id="front-desk-mobile-logout-btn"
+          >
+            Log Out
+          </button>
         </div>
       </div>
 

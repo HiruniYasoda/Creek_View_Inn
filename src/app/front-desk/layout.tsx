@@ -1,8 +1,9 @@
 import React from "react";
 import FrontDeskNavbar from "@/components/front-desk/FrontDeskNavbar";
+import FrontDeskAuthGuard from "@/components/front-desk/FrontDeskAuthGuard";
 
 /**
- * Shared Front Desk Portal layout wrapping all front desk screens with the top navbar.
+ * Shared Front Desk Portal layout wrapping all front desk screens with auth guard & navbar.
  */
 export default function FrontDeskLayout({
   children,
@@ -20,9 +21,9 @@ export default function FrontDeskLayout({
       {/* Fixed luxury-style top navigation bar */}
       <FrontDeskNavbar />
 
-      {/* Main content container offset below fixed header */}
+      {/* Main content container protected by Front Desk session verification */}
       <main style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "2rem 1.25rem 4rem" }}>
-        {children}
+        <FrontDeskAuthGuard>{children}</FrontDeskAuthGuard>
       </main>
     </div>
   );
