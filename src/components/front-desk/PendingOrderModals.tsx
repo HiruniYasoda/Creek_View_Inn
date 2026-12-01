@@ -12,7 +12,8 @@ import {
   BedDouble,
 } from "lucide-react";
 import type { FrontDeskReservationItem } from "./frontDeskTypes";
-import styles from "./FrontDeskActionModals.module.css";
+import modalStyles from "./FrontDeskActionModals.module.css";
+import detailStyles from "./PendingOrderModals.module.css";
 
 interface PendingOrderDetailModalProps {
   order: FrontDeskReservationItem | null;
@@ -26,8 +27,8 @@ interface PendingOrderDetailModalProps {
 
 /**
  * Full order inspection modal used on the Pending Holds page.
- * Displays all rooms included in the single order, NIC/phone bank remarks,
- * and allows marking payment completed, rejecting, or restoring expired requests.
+ * Renders aligned Label : Value rows with uniform value styling, separated check-in/out/duration rows,
+ * and requires ticking payment completion before unlocking the Confirm Booking button.
  */
 export default function PendingOrderDetailModal({
   order,
@@ -38,17 +39,22 @@ export default function PendingOrderDetailModal({
   onRejectOrder,
   onRestoreExpiredOrder,
 }: PendingOrderDetailModalProps) {
-  // Toggle to release overlapping competing holds upon marking payment complete
+  // Toggle to release overlapping competing holds upon confirmation
   const [autoReleaseCompeting, setAutoReleaseCompeting] = useState(true);
+  // Payment verification gate: Confirm Booking stays frozen until ticked
+  const [paymentCompleted, setPaymentCompleted] = useState(false);
 
+  // Reset modal checkboxes whenever a new order is opened
   useEffect(() => {
     setAutoReleaseCompeting(true);
+    setPaymentCompleted(false);
   }, [order]);
 
   if (!order) return null;
 
   const isExpired = order.status === "cancelled" && order.auto_expired;
   const hasConfirmedBlock = confirmedConflicts.length > 0;
+  const isConfirmFrozen = !paymentCompleted || hasConfirmedBlock;
 
   // Format WhatsApp contact link referencing this order
   const cleanPhone = order.guest_phone.replace(/[^\d]/g, "");
@@ -56,90 +62,76 @@ export default function PendingOrderDetailModal({
     `Hello ${order.guest_name}, this is Creek View Inn Front Desk regarding your order (${order.booking_reference}).`
   )}`;
 
+  // Ordered table rows keeping Check-In, Check-Out, and Duration on separate lines
+  const detailRows = [
+    { label: "Guest Full Name", value: order.guest_name },
+    { label: "NIC / Passport (Bank Ref)", value: order.guest_nic },
+    {
+      label: "Phone / WhatsApp",
+      value: (
+        <>
+          <span>{order.guest_phone}</span>
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={detailStyles.chatLink}
+          >
+            <MessageSquare size={13} /> Chat
+          </a>
+        </>
+      ),
+    },
+    { label: "Email", value: order.guest_email },
+    { label: "Check-In Date", value: order.check_in },
+    { label: "Check-Out Date", value: order.check_out },
+    {
+      label: "Duration",
+      value: `${order.nights} ${order.nights === 1 ? "Night" : "Nights"}`,
+    },
+    {
+      label: `Rooms in This Order (${order.room_labels.length})`,
+      value: order.room_labels.join(" · "),
+    },
+  ];
+
   return (
-    <div className={styles.backdrop} role="dialog" aria-modal="true" id="pending-order-detail-backdrop">
-      <div className={styles.modal} id="pending-order-detail-modal">
+    <div className={modalStyles.backdrop} role="dialog" aria-modal="true" id="pending-order-detail-backdrop">
+      <div className={modalStyles.modal} id="pending-order-detail-modal">
         {/* Modal Header */}
-        <div className={styles.modalHeader}>
+        <div className={modalStyles.modalHeader}>
           <div>
-            <h2 className={styles.modalTitle} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <h2 className={modalStyles.modalTitle} style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
               <BedDouble size={20} color="var(--primary-gold)" />
               Order Details · {order.booking_reference}
             </h2>
-            <p className={styles.modalSubtitle}>
+            <p className={modalStyles.modalSubtitle}>
               {isExpired
                 ? "Automatically released after 5-hour hold timeout"
                 : "Order-wise breakdown for payment slip verification"}
             </p>
           </div>
-          <button type="button" onClick={onClose} className={styles.closeBtn} aria-label="Close order details">
+          <button type="button" onClick={onClose} className={modalStyles.closeBtn} aria-label="Close order details">
             <X size={16} />
           </button>
         </div>
 
-        {/* Guest & Payment Verification Info Box */}
-        <div
-          style={{
-            backgroundColor: "var(--bg-secondary)",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-sm)",
-            padding: "1rem",
-            marginBottom: "1rem",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.5rem",
-            fontSize: "0.86rem",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ color: "var(--text-muted)" }}>Guest Full Name:</span>
-            <strong>{order.guest_name}</strong>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ color: "var(--text-muted)" }}>NIC / Passport (Bank Ref):</span>
-            <strong style={{ color: "var(--primary-gold)" }}>{order.guest_nic}</strong>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ color: "var(--text-muted)" }}>Phone / WhatsApp:</span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
-              <strong>{order.guest_phone}</strong>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: "#16a34a", display: "inline-flex", alignItems: "center", gap: "0.2rem", fontSize: "0.78rem", fontWeight: 600 }}
-              >
-                <MessageSquare size={13} /> Chat
-              </a>
-            </span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ color: "var(--text-muted)" }}>Email:</span>
-            <span>{order.guest_email}</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span style={{ color: "var(--text-muted)" }}>Stay Dates:</span>
-            <strong>
-              {order.check_in} → {order.check_out} ({order.nights} {order.nights === 1 ? "Night" : "Nights"})
-            </strong>
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <span style={{ color: "var(--text-muted)" }}>Rooms in This Order ({order.room_labels.length}):</span>
-            <strong style={{ textAlign: "right" }}>{order.room_labels.join(" · ")}</strong>
-          </div>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              paddingTop: "0.6rem",
-              marginTop: "0.25rem",
-              borderTop: "1px dashed var(--border)",
-            }}
-          >
-            <span style={{ fontWeight: 700 }}>Total Order Amount:</span>
-            <strong style={{ color: "var(--primary-gold)", fontSize: "1.08rem" }}>
+        {/* Aligned Key : Value Order Details Box (Uniform value font size, weight, and color) */}
+        <div className={detailStyles.detailBox}>
+          {detailRows.map((row) => (
+            <div key={row.label} className={detailStyles.detailRow}>
+              <span className={detailStyles.detailLabel}>{row.label}</span>
+              <span className={detailStyles.detailColon}>:</span>
+              <span className={detailStyles.detailValue}>{row.value}</span>
+            </div>
+          ))}
+
+          <div className={`${detailStyles.detailRow} ${detailStyles.totalDivider}`}>
+            <span className={detailStyles.detailLabel}>Total Order Amount</span>
+            <span className={detailStyles.detailColon}>:</span>
+            <span className={detailStyles.detailValue}>
               {order.total_price.toLocaleString()} LKR
-            </strong>
+            </span>
           </div>
         </div>
 
@@ -214,13 +206,31 @@ export default function PendingOrderDetailModal({
                 checked={autoReleaseCompeting}
                 onChange={(e) => setAutoReleaseCompeting(e.target.checked)}
               />
-              Auto-cancel competing holds when marking payment completed
+              Auto-cancel competing holds when confirming this booking
             </label>
           </div>
         )}
 
+        {/* Required Payment Completion Tickbox before Confirm Booking unlocks */}
+        {!isExpired && (
+          <label
+            className={`${detailStyles.paymentCheckBoxRow} ${
+              paymentCompleted ? detailStyles.paymentCheckBoxRowChecked : ""
+            }`}
+            htmlFor="mark-payment-completed-checkbox"
+          >
+            <input
+              type="checkbox"
+              id="mark-payment-completed-checkbox"
+              checked={paymentCompleted}
+              onChange={(e) => setPaymentCompleted(e.target.checked)}
+            />
+            <span>Mark payment completed (verified bank transfer / slip)</span>
+          </label>
+        )}
+
         {/* Modal Footer Action Buttons */}
-        <div className={styles.modalFooter} style={{ flexWrap: "wrap" }}>
+        <div className={modalStyles.modalFooter} style={{ flexWrap: "wrap" }}>
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Close
           </button>
@@ -248,23 +258,23 @@ export default function PendingOrderDetailModal({
               </button>
               <button
                 type="button"
-                disabled={hasConfirmedBlock}
+                disabled={isConfirmFrozen}
                 onClick={() =>
                   onMarkPaymentCompleted(
                     order.id,
                     autoReleaseCompeting ? competingHolds.map((c) => c.id) : []
                   )
                 }
-                className="btn btn-success"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.4rem",
-                  opacity: hasConfirmedBlock ? 0.5 : 1,
-                }}
-                id="modal-mark-paid-btn"
+                className={`btn btn-success ${detailStyles.frozenConfirmBtn}`}
+                style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+                title={
+                  isConfirmFrozen
+                    ? "Check 'Mark payment completed' above to unlock Confirm Booking"
+                    : "Confirm this booking"
+                }
+                id="modal-confirm-booking-btn"
               >
-                <CheckCircle2 size={15} /> Mark Payment Completed
+                <CheckCircle2 size={15} /> Confirm Booking
               </button>
             </>
           )}
