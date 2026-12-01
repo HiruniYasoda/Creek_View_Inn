@@ -11,11 +11,8 @@ import {
   Clock,
   X,
 } from "lucide-react";
-import {
-  PREVIEW_FRONT_DESK_ROOMS,
-  PREVIEW_RESERVATIONS,
-  type FrontDeskRoomItem,
-} from "@/components/front-desk/frontDeskTypes";
+import { useFrontDesk } from "@/context/FrontDeskContext";
+import type { FrontDeskRoomItem, ManualBookPayload } from "@/components/front-desk/frontDeskTypes";
 import QuickAvailabilityFilter from "@/components/front-desk/QuickAvailabilityFilter";
 import {
   ManualBookRoomModal,
@@ -53,17 +50,15 @@ function QueryActionSync({
 
 /**
  * Simple Front Desk Landing Page featuring Book Room, Check Out, Reservations link,
- * and a quick right-now status & availability filter.
+ * and a quick right-now status & availability filter synchronized with shared FrontDeskContext.
  */
 export default function FrontDeskLanding() {
-  // Local front-end state for rooms (initialized from preview fixtures until backend wiring)
-  const [rooms, setRooms] = useState<FrontDeskRoomItem[]>(PREVIEW_FRONT_DESK_ROOMS);
+  // Read live derived rooms and pending count from shared FrontDeskContext
+  const { rooms, pendingCount, bookManualRoom, checkOutRoom } = useFrontDesk();
   const [bookModalOpen, setBookModalOpen] = useState(false);
   const [checkOutModalOpen, setCheckOutModalOpen] = useState(false);
   const [focusedRoom, setFocusedRoom] = useState<FrontDeskRoomItem | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState("");
-
-  const pendingHoldsCount = PREVIEW_RESERVATIONS.filter((r) => r.status === "pending").length;
 
   // Open manual booking dialog optionally targeting a specific suite
   const openManualBook = (room: FrontDeskRoomItem | null = null) => {
@@ -77,34 +72,16 @@ export default function FrontDeskLanding() {
     setCheckOutModalOpen(true);
   };
 
-  // Front-end preview handler when officer submits a manual walk-in booking
-  const handlePreviewManualBook = (roomId: string, guestName: string) => {
-    setRooms((prev) =>
-      prev.map((r) =>
-        r.id === roomId
-          ? { ...r, live_status: "occupied", current_guest: guestName, current_ref: "WALK-IN" }
-          : r
-      )
-    );
-    const chosen = rooms.find((r) => r.id === roomId);
-    setFeedbackMsg(
-      `Preview updated: ${chosen?.name || "Suite"} marked as occupied for ${guestName}.`
-    );
+  // Submit manual walk-in booking to shared context & update live availability
+  const handleManualBook = (payload: ManualBookPayload) => {
+    const res = bookManualRoom(payload);
+    setFeedbackMsg(res.message);
   };
 
-  // Front-end preview handler when officer confirms payment and releases a room
-  const handlePreviewReleaseRoom = (roomId: string) => {
-    const released = rooms.find((r) => r.id === roomId);
-    setRooms((prev) =>
-      prev.map((r) =>
-        r.id === roomId
-          ? { ...r, live_status: "available", current_guest: undefined, current_ref: undefined }
-          : r
-      )
-    );
-    setFeedbackMsg(
-      `Payment confirmed & ${released?.name || "Suite"} released back to Available.`
-    );
+  // Release occupied suite on check-out & update live availability
+  const handleReleaseRoom = (roomId: string) => {
+    const res = checkOutRoom(roomId);
+    setFeedbackMsg(res.message);
   };
 
   return (
@@ -134,7 +111,7 @@ export default function FrontDeskLanding() {
           id="landing-pending-holds-alert-btn"
         >
           <Clock size={16} />
-          <span>{pendingHoldsCount} Pending Holds Awaiting Review</span>
+          <span>{pendingCount} Pending Holds Awaiting Review</span>
           <ArrowRight size={15} />
         </Link>
       </section>
@@ -219,7 +196,7 @@ export default function FrontDeskLanding() {
               className={`btn btn-primary ${styles.actionButton}`}
               id="landing-reservations-btn"
             >
-              View Reservations ({pendingHoldsCount} Pending) <ArrowRight size={16} />
+              View Reservations ({pendingCount} Pending) <ArrowRight size={16} />
             </Link>
           </div>
         </div>
@@ -238,7 +215,7 @@ export default function FrontDeskLanding() {
         rooms={rooms}
         preselectedRoom={focusedRoom}
         onClose={() => setBookModalOpen(false)}
-        onPreviewBook={handlePreviewManualBook}
+        onPreviewBook={handleManualBook}
       />
 
       <CheckOutModal
@@ -246,7 +223,7 @@ export default function FrontDeskLanding() {
         rooms={rooms}
         preselectedRoom={focusedRoom}
         onClose={() => setCheckOutModalOpen(false)}
-        onPreviewReleaseRoom={handlePreviewReleaseRoom}
+        onPreviewReleaseRoom={handleReleaseRoom}
       />
     </div>
   );

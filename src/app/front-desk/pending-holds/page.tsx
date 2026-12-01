@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -16,41 +16,13 @@ import {
   ChevronUp,
   RotateCcw,
 } from "lucide-react";
+import { useFrontDesk } from "@/context/FrontDeskContext";
 import {
-  PREVIEW_RESERVATIONS,
+  findOrderConflicts,
   type FrontDeskReservationItem,
 } from "@/components/front-desk/frontDeskTypes";
 import PendingOrderDetailModal from "@/components/front-desk/PendingOrderModals";
 import styles from "./page.module.css";
-
-/**
- * Helper to detect overlapping confirmed or pending orders across any room inside an order.
- */
-function findOrderConflicts(
-  target: FrontDeskReservationItem,
-  allOrders: FrontDeskReservationItem[]
-) {
-  const competingHolds: FrontDeskReservationItem[] = [];
-  const confirmedConflicts: FrontDeskReservationItem[] = [];
-
-  allOrders.forEach((other) => {
-    if (other.id === target.id || other.status === "cancelled") return;
-
-    const datesOverlap = target.check_in < other.check_out && target.check_out > other.check_in;
-    if (!datesOverlap) return;
-
-    const roomsOverlap = target.room_ids.some((rid) => other.room_ids.includes(rid));
-    if (!roomsOverlap) return;
-
-    if (other.status === "confirmed") {
-      confirmedConflicts.push(other);
-    } else if (other.status === "pending") {
-      competingHolds.push(other);
-    }
-  });
-
-  return { competingHolds, confirmedConflicts };
-}
 
 /**
  * Formats remaining hold minutes into display text and visual urgency tier.
@@ -68,43 +40,23 @@ function formatCountdown(minutesRemaining?: number) {
 
 /**
  * Dedicated Front Desk Pending Holds Queue Page.
- * Displays ONLY active pending reservation orders grouped by Order (supporting multi-room orders),
- * NIC search, View Info / Payment Confirmation / Reject controls, and an expandable section
- * for 5-hour auto-removed expired holds with Restore & View Details actions.
+ * Reads and mutates orders through FrontDeskContext so Confirm, Reject, and Restore
+ * immediately update suite availability on the Front Desk Landing screen.
  */
 export default function PendingHoldsQueuePage() {
-  // Queue state holding preview orders (active, confirmed, and auto-expired)
-  const [orders, setOrders] = useState<FrontDeskReservationItem[]>(PREVIEW_RESERVATIONS);
+  const {
+    orders,
+    pendingCount,
+    confirmOrder,
+    rejectOrder,
+    restoreExpiredOrder,
+  } = useFrontDesk();
+
   const [nicSearch, setNicSearch] = useState("");
   const [inspectedOrder, setInspectedOrder] = useState<FrontDeskReservationItem | null>(null);
   const [expiredDrawerOpen, setExpiredDrawerOpen] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
-
-  // Tick remaining hold time every minute & auto-expire orders once 5h timer hits zero
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setOrders((prev) =>
-        prev.map((order) => {
-          if (order.status !== "pending" || typeof order.hold_minutes_remaining !== "number") {
-            return order;
-          }
-          const nextMinutes = order.hold_minutes_remaining - 1;
-          if (nextMinutes <= 0) {
-            return {
-              ...order,
-              status: "cancelled",
-              hold_minutes_remaining: 0,
-              auto_expired: true,
-              expired_reason: `Auto-removed after 5 hours without payment · ${order.room_labels.join(", ")} freed`,
-            };
-          }
-          return { ...order, hold_minutes_remaining: nextMinutes };
-        })
-      );
-    }, 60000);
-
-    return () => clearInterval(interval);
-  }, []);
+  const [feedbackIsError, setFeedbackIsError] = useState(false);
 
   // Split orders into Active Pending Holds vs System-Expired Auto-Removed Holds
   const activePendingOrders = useMemo(() => {
@@ -133,83 +85,33 @@ export default function PendingHoldsQueuePage() {
     });
   }, [orders, nicSearch]);
 
-  // Mark an active pending order as Payment Completed (Confirmed)
-  const handleMarkPaymentCompleted = (orderId: string, releaseCompetingIds: string[] = []) => {
-    const target = orders.find((o) => o.id === orderId);
-    setOrders((prev) =>
-      prev.map((order) => {
-        if (order.id === orderId) {
-          return { ...order, status: "confirmed", hold_minutes_remaining: undefined };
-        }
-        if (releaseCompetingIds.includes(order.id)) {
-          return {
-            ...order,
-            status: "cancelled",
-            special_requests: "[Auto-cancelled after verified competing guest payment]",
-          };
-        }
-        return order;
-      })
-    );
+  // Confirm active reservation after payment checkbox verification (marks rooms Occupied)
+  const handleConfirmBooking = (orderId: string, releaseCompetingIds: string[] = []) => {
+    const res = confirmOrder(orderId, releaseCompetingIds);
     setInspectedOrder(null);
-    setFeedbackMsg(
-      `Payment completed! Order ${target?.booking_reference || ""} confirmed (${target?.room_labels.join(", ") || ""}).`
-    );
+    setFeedbackIsError(!res.ok);
+    setFeedbackMsg(res.message);
   };
 
-  // Reject an active pending order immediately and free up its rooms
+  // Reject / cancel active hold and immediately free rooms back to Available
   const handleRejectOrder = (orderId: string) => {
-    const target = orders.find((o) => o.id === orderId);
-    setOrders((prev) =>
-      prev.map((order) =>
-        order.id === orderId
-          ? {
-              ...order,
-              status: "cancelled",
-              auto_expired: false,
-              special_requests: "[Rejected by Front Desk Officer]",
-            }
-          : order
-      )
-    );
+    const res = rejectOrder(orderId);
     setInspectedOrder(null);
-    setFeedbackMsg(
-      `Order ${target?.booking_reference || ""} rejected and rooms (${target?.room_labels.join(", ") || ""}) freed.`
-    );
+    setFeedbackIsError(!res.ok);
+    setFeedbackMsg(res.message);
   };
 
-  // Restore a 5h auto-expired order back into active pending holds with a fresh hold timer
+  // Restore an expired order into Pending Holds and re-mark rooms as Pending Hold
   const handleRestoreExpiredOrder = (orderId: string) => {
-    const target = orders.find((o) => o.id === orderId);
-    setOrders((prev) =>
-      prev.map((order) =>
-        order.id === orderId
-          ? {
-              ...order,
-              status: "pending",
-              auto_expired: false,
-              expired_reason: undefined,
-              hold_minutes_remaining: 300,
-            }
-          : order
-      )
-    );
+    const res = restoreExpiredOrder(orderId);
     setInspectedOrder(null);
-    setFeedbackMsg(
-      `Restored Order ${target?.booking_reference || ""} back to Active Pending Holds (+5h hold window).`
-    );
-  };
-
-  // Open order details modal so officer verifies payment tickbox before confirming
-  const handleQuickCompleteClick = (order: FrontDeskReservationItem) => {
-    setInspectedOrder(order);
+    setFeedbackIsError(!res.ok);
+    setFeedbackMsg(res.message);
   };
 
   const inspectedConflicts = inspectedOrder
     ? findOrderConflicts(inspectedOrder, orders)
     : { competingHolds: [], confirmedConflicts: [] };
-
-  const totalPendingCount = orders.filter((o) => o.status === "pending").length;
 
   return (
     <div className={styles.wrapper} id="pending-holds-queue-page">
@@ -227,7 +129,7 @@ export default function PendingHoldsQueuePage() {
 
         <span className={styles.activeCountPill} id="active-pending-count-pill">
           <Clock size={15} />
-          {totalPendingCount} Active Pending {totalPendingCount === 1 ? "Order" : "Orders"}
+          {pendingCount} Active Pending {pendingCount === 1 ? "Order" : "Orders"}
         </span>
       </header>
 
@@ -259,9 +161,21 @@ export default function PendingHoldsQueuePage() {
         </span>
       </section>
 
-      {/* Action Confirmation Toast Banner */}
+      {/* Action Confirmation / Conflict Toast Banner */}
       {feedbackMsg && (
-        <div className={styles.feedbackBanner} role="status">
+        <div
+          className={styles.feedbackBanner}
+          style={
+            feedbackIsError
+              ? {
+                  backgroundColor: "rgba(220, 38, 38, 0.12)",
+                  borderColor: "rgba(220, 38, 38, 0.35)",
+                  color: "#dc2626",
+                }
+              : undefined
+          }
+          role="status"
+        >
           <span>{feedbackMsg}</span>
           <button
             type="button"
@@ -319,7 +233,7 @@ export default function PendingHoldsQueuePage() {
                   </div>
                 </div>
 
-                {/* Order Middle Grid: Combined Rooms in Single Order, Stay Dates, Order Total */}
+                {/* Order Middle Grid: Combined Rooms in Single Order, Separated Planned Check-In/Out, Order Total */}
                 <div className={styles.orderBody}>
                   <div>
                     <div className={styles.metaLabel}>
@@ -363,7 +277,7 @@ export default function PendingHoldsQueuePage() {
                   </div>
                 </div>
 
-                {/* Order Bottom Action Row: View Info, Mark Payment Completed, Reject */}
+                {/* Order Bottom Action Row: View Info, Confirm Booking, Reject */}
                 <div className={styles.orderFooter}>
                   <div className={styles.contactNote}>
                     Phone: <strong>{order.guest_phone}</strong>
@@ -381,7 +295,7 @@ export default function PendingHoldsQueuePage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleQuickCompleteClick(order)}
+                      onClick={() => setInspectedOrder(order)}
                       className={`btn btn-success ${styles.actionBtn}`}
                       id={`confirm-booking-card-btn-${order.booking_reference}`}
                     >
@@ -501,7 +415,7 @@ export default function PendingHoldsQueuePage() {
         competingHolds={inspectedConflicts.competingHolds}
         confirmedConflicts={inspectedConflicts.confirmedConflicts}
         onClose={() => setInspectedOrder(null)}
-        onMarkPaymentCompleted={handleMarkPaymentCompleted}
+        onMarkPaymentCompleted={handleConfirmBooking}
         onRejectOrder={handleRejectOrder}
         onRestoreExpiredOrder={handleRestoreExpiredOrder}
       />
