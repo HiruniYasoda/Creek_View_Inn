@@ -18,6 +18,10 @@ import {
   ManualBookRoomModal,
   CheckOutModal,
 } from "@/components/front-desk/FrontDeskActionModals";
+import {
+  RoomDetailsViewModal,
+  InspectRoomReservationsModal,
+} from "@/components/front-desk/RoomInspectModals";
 import styles from "./landing.module.css";
 
 /**
@@ -53,11 +57,13 @@ function QueryActionSync({
  * and a quick right-now status & availability filter synchronized with shared FrontDeskContext.
  */
 export default function FrontDeskLanding() {
-  // Read live derived rooms and pending count from shared FrontDeskContext
-  const { rooms, pendingCount, bookManualRoom, checkOutRoom } = useFrontDesk();
+  // Read live derived rooms, orders, and actions from shared FrontDeskContext
+  const { rooms, orders, pendingCount, bookManualRoom, checkOutRoom, cancelAllForRoom } = useFrontDesk();
   const [bookModalOpen, setBookModalOpen] = useState(false);
   const [checkOutModalOpen, setCheckOutModalOpen] = useState(false);
   const [focusedRoom, setFocusedRoom] = useState<FrontDeskRoomItem | null>(null);
+  const [viewRoomModalTarget, setViewRoomModalTarget] = useState<FrontDeskRoomItem | null>(null);
+  const [inspectRoomModalTarget, setInspectRoomModalTarget] = useState<FrontDeskRoomItem | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState("");
 
   // Open manual booking dialog optionally targeting a specific suite
@@ -205,8 +211,10 @@ export default function FrontDeskLanding() {
       {/* Quick Right-Now Room Status & Availability Filter */}
       <QuickAvailabilityFilter
         rooms={rooms}
+        orders={orders}
         onQuickBookRoom={(room) => openManualBook(room)}
-        onQuickCheckOutRoom={(room) => openCheckOut(room)}
+        onViewRoom={(room) => setViewRoomModalTarget(room)}
+        onInspectRoom={(room) => setInspectRoomModalTarget(room)}
       />
 
       {/* Front-End Action Dialogs */}
@@ -224,6 +232,31 @@ export default function FrontDeskLanding() {
         preselectedRoom={focusedRoom}
         onClose={() => setCheckOutModalOpen(false)}
         onPreviewReleaseRoom={handleReleaseRoom}
+      />
+
+      <RoomDetailsViewModal
+        room={viewRoomModalTarget}
+        onClose={() => setViewRoomModalTarget(null)}
+        onOpenManualBook={(room) => openManualBook(room)}
+      />
+
+      <InspectRoomReservationsModal
+        room={inspectRoomModalTarget}
+        roomReservations={
+          inspectRoomModalTarget
+            ? orders.filter(
+                (o) =>
+                  (o.status === "pending" || o.status === "confirmed") &&
+                  o.room_ids.includes(inspectRoomModalTarget.id)
+              )
+            : []
+        }
+        onClose={() => setInspectRoomModalTarget(null)}
+        onCancelAll={(roomId) => {
+          const res = cancelAllForRoom(roomId);
+          setFeedbackMsg(res.message);
+        }}
+        onOpenManualBook={(room) => openManualBook(room)}
       />
     </div>
   );
