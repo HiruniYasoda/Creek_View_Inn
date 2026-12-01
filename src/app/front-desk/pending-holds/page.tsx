@@ -200,14 +200,9 @@ export default function PendingHoldsQueuePage() {
     );
   };
 
-  // Trigger payment confirmation safely (opens View Info modal first if competing holds exist)
+  // Open order details modal so officer verifies payment tickbox before confirming
   const handleQuickCompleteClick = (order: FrontDeskReservationItem) => {
-    const conflicts = findOrderConflicts(order, orders);
-    if (conflicts.competingHolds.length > 0 || conflicts.confirmedConflicts.length > 0) {
-      setInspectedOrder(order);
-      return;
-    }
-    handleMarkPaymentCompleted(order.id, []);
+    setInspectedOrder(order);
   };
 
   const inspectedConflicts = inspectedOrder
@@ -375,9 +370,9 @@ export default function PendingHoldsQueuePage() {
                       type="button"
                       onClick={() => handleQuickCompleteClick(order)}
                       className={`btn btn-success ${styles.actionBtn}`}
-                      id={`mark-paid-btn-${order.booking_reference}`}
+                      id={`confirm-booking-card-btn-${order.booking_reference}`}
                     >
-                      <CheckCircle2 size={15} /> Mark Payment Completed
+                      <CheckCircle2 size={15} /> Confirm Booking
                     </button>
                     <button
                       type="button"
