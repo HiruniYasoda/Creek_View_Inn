@@ -83,8 +83,8 @@ export default function PendingOrderDetailModal({
       ),
     },
     { label: "Email", value: order.guest_email },
-    { label: "Check-In Date", value: order.check_in },
-    { label: "Check-Out Date", value: order.check_out },
+    { label: "Planned Check-In", value: order.check_in },
+    { label: "Planned Check-Out", value: order.check_out },
     {
       label: "Duration",
       value: `${order.nights} ${order.nights === 1 ? "Night" : "Nights"}`,
