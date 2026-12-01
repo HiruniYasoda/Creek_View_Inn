@@ -55,6 +55,13 @@
   border-radius: var(--radius-sm);
   padding: 1.15rem 1.25rem;
   box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+}
+
+.statCard:hover {
+  transform: translateY(-4px);
+  border-color: var(--primary-gold);
+  box-shadow: var(--shadow-md);
 }
 
 .statLabel {

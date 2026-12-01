@@ -103,8 +103,8 @@
 }
 
 .actionCard:hover {
-  transform: translateY(-2px);
-  border-color: var(--primary-gold-border);
+  transform: translateY(-6px);
+  border-color: var(--primary-gold);
   box-shadow: var(--shadow-md);
 }
 

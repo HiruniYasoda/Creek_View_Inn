@@ -156,7 +156,8 @@
 }
 
 .orderCard:hover {
-  border-color: var(--primary-gold-border);
+  transform: translateY(-4px);
+  border-color: var(--primary-gold);
   box-shadow: var(--shadow-md);
 }
 
@@ -432,6 +433,12 @@
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
+  transition: var(--transition);
+}
+
+.expiredCard:hover {
+  border-color: var(--primary-gold);
+  box-shadow: var(--shadow-md);
 }
 
 .expiredReason {
