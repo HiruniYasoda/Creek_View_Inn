@@ -39,6 +39,10 @@ export interface FrontDeskReservationItem {
   special_requests?: string;
   /** Offset in minutes from initial client load for clean UI countdown previews */
   hold_minutes_remaining?: number;
+  /** True when the 5-hour timer lapsed and the system automatically freed the rooms */
+  auto_expired?: boolean;
+  /** Human-readable system release explanation shown in Expired Requests drawer */
+  expired_reason?: string;
 }
 
 export interface FrontDeskSettingsPreview {
@@ -144,7 +148,7 @@ export const PREVIEW_FRONT_DESK_ROOMS: FrontDeskRoomItem[] = [
   },
 ];
 
-// Preview reservation queue covering normal holds, competing holds, expired holds, and confirmed stays
+// Preview reservation queue covering 3 active holds (order-wise), 2 auto-expired holds (5h+), and confirmed stays
 export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
   {
     id: "res-1",
@@ -161,7 +165,7 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guests_count: 5,
     total_price: 41000,
     status: "pending",
-    special_requests: "Early check-in if ready, bank ref with NIC",
+    special_requests: "Early check-in if ready, bank ref entered with NIC",
     hold_minutes_remaining: 265,
   },
   {
@@ -179,8 +183,26 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guests_count: 4,
     total_price: 24000,
     status: "pending",
-    special_requests: "Paid via Sampath online transfer, phone as remark",
+    special_requests: "Paid via Sampath online transfer, phone used as remark",
     hold_minutes_remaining: 42,
+  },
+  {
+    id: "res-6",
+    booking_reference: "CVI-8514",
+    guest_name: "Tharushi Wickramasinghe",
+    guest_nic: "986140552V",
+    guest_phone: "+94778899001",
+    guest_email: "tharushi.w@example.com",
+    room_ids: ["room-07", "room-09"],
+    room_labels: ["Room 07", "Room 09"],
+    check_in: "2026-12-05",
+    check_out: "2026-12-07",
+    nights: 2,
+    guests_count: 4,
+    total_price: 35000,
+    status: "pending",
+    special_requests: "Family trip, bank slip sent via WhatsApp",
+    hold_minutes_remaining: 175,
   },
   {
     id: "res-3",
@@ -196,9 +218,29 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     nights: 1,
     guests_count: 2,
     total_price: 8500,
-    status: "pending",
-    special_requests: "No receipt received yet",
-    hold_minutes_remaining: -18,
+    status: "cancelled",
+    auto_expired: true,
+    expired_reason: "Auto-removed after 5 hours without payment · Room 06 freed",
+    special_requests: "No receipt received within 5h window",
+  },
+  {
+    id: "res-7",
+    booking_reference: "CVI-8295",
+    guest_name: "Rohan De Silva",
+    guest_nic: "198904512388",
+    guest_phone: "+94712223344",
+    guest_email: "rohan.ds@example.com",
+    room_ids: ["room-06", "room-10"],
+    room_labels: ["Room 06", "Room 10"],
+    check_in: "2026-12-03",
+    check_out: "2026-12-05",
+    nights: 2,
+    guests_count: 6,
+    total_price: 43000,
+    status: "cancelled",
+    auto_expired: true,
+    expired_reason: "Auto-removed after 5 hours without payment · Rooms 06, 10 freed",
+    special_requests: "Pending hold timed out automatically",
   },
   {
     id: "res-4",
