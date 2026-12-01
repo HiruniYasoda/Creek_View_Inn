@@ -1,0 +1,34 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+  outline: none;
+  transition: var(--transition);
+}
+
+.trigger:hover {
+  background-color: var(--primary-gold);
+  border-color: var(--primary-gold);
+  color: #ffffff;
+  transform: scale(1.05);
+}
+
+/* Adjust button border and surface when parent header enters scrolled pill state */
+:global(.scrolled) .trigger {
+  border-color: var(--border);
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+:global(.scrolled) .trigger:hover {
+  background-color: var(--primary-gold);
+  border-color: var(--primary-gold);
+  color: #ffffff;
+}
