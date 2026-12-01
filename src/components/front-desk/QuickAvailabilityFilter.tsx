@@ -1,23 +1,33 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Search, Users, CheckCircle2, Clock, DoorOpen } from "lucide-react";
-import type { FrontDeskRoomItem, RoomLiveStatus } from "./frontDeskTypes";
+import { Search, CheckCircle2, Clock, DoorOpen, Eye } from "lucide-react";
+import type {
+  FrontDeskReservationItem,
+  FrontDeskRoomItem,
+  RoomLiveStatus,
+} from "./frontDeskTypes";
 import styles from "./QuickAvailabilityFilter.module.css";
 
 interface QuickAvailabilityFilterProps {
   rooms: FrontDeskRoomItem[];
+  orders: FrontDeskReservationItem[];
   onQuickBookRoom: (room: FrontDeskRoomItem) => void;
-  onQuickCheckOutRoom: (room: FrontDeskRoomItem) => void;
+  onViewRoom: (room: FrontDeskRoomItem) => void;
+  onInspectRoom: (room: FrontDeskRoomItem) => void;
 }
 
 /**
  * Quick live room status and availability filter widget for the Front Desk landing page.
+ * Renders each suite following the sketch card layout: centered ROOM title, status + reservation count,
+ * stacked guest reservations (showing multiple persons beneath one another), Inspect, Manual Book, and View.
  */
 export default function QuickAvailabilityFilter({
   rooms,
+  orders,
   onQuickBookRoom,
-  onQuickCheckOutRoom,
+  onViewRoom,
+  onInspectRoom,
 }: QuickAvailabilityFilterProps) {
   // Filter states for right-now availability checking
   const [statusFilter, setStatusFilter] = useState<"all" | RoomLiveStatus>("all");
@@ -33,6 +43,12 @@ export default function QuickAvailabilityFilter({
     };
   }, [rooms]);
 
+  // Helper returning all active pending & confirmed orders attached to a suite
+  const getRoomReservations = (roomId: string) =>
+    orders.filter(
+      (o) => (o.status === "pending" || o.status === "confirmed") && o.room_ids.includes(roomId)
+    );
+
   // Filter rooms based on status pill, room type dropdown, and search input
   const filteredRooms = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -40,16 +56,22 @@ export default function QuickAvailabilityFilter({
       if (statusFilter !== "all" && room.live_status !== statusFilter) return false;
       if (typeFilter !== "all" && room.room_type !== typeFilter) return false;
       if (query) {
+        const roomRes = orders.filter(
+          (o) => (o.status === "pending" || o.status === "confirmed") && o.room_ids.includes(room.id)
+        );
         const matchesName = room.name.toLowerCase().includes(query);
-        const matchesGuest = (room.current_guest || "").toLowerCase().includes(query);
-        const matchesRef = (room.current_ref || "").toLowerCase().includes(query);
-        return matchesName || matchesGuest || matchesRef;
+        const matchesGuest = roomRes.some(
+          (o) =>
+            o.guest_name.toLowerCase().includes(query) ||
+            o.booking_reference.toLowerCase().includes(query)
+        );
+        return matchesName || matchesGuest;
       }
       return true;
     });
-  }, [rooms, statusFilter, typeFilter, searchTerm]);
+  }, [rooms, orders, statusFilter, typeFilter, searchTerm]);
 
-  // Render right-now status badge for each room card
+  // Render status pill for each room card
   const renderStatusBadge = (status: RoomLiveStatus) => {
     if (status === "available") {
       return (
@@ -61,7 +83,7 @@ export default function QuickAvailabilityFilter({
     if (status === "pending_hold") {
       return (
         <span className={styles.badgePending}>
-          <Clock size={12} /> Pending Hold
+          <Clock size={12} /> Pending
         </span>
       );
     }
@@ -163,66 +185,85 @@ export default function QuickAvailabilityFilter({
         </div>
       </div>
 
-      {/* Filtered Room Grid */}
+      {/* Sketch-Aligned Room Cards Grid */}
       {filteredRooms.length === 0 ? (
         <div className={styles.emptyState}>
           No suites match the current filter. Try clearing the search or selecting &ldquo;All&rdquo;.
         </div>
       ) : (
         <div className={styles.roomGrid}>
-          {filteredRooms.map((room) => (
-            <article key={room.id} className={styles.roomCard} id={`quick-room-card-${room.room_number}`}>
-              <div>
-                <div className={styles.cardTop}>
-                  <div>
-                    <h3 className={styles.roomTitle}>{room.name}</h3>
-                    <div className={styles.roomMeta}>
-                      {room.room_type} · {room.floor}
-                    </div>
+          {filteredRooms.map((room) => {
+            const roomReservations = getRoomReservations(room.id);
+            const resCount = roomReservations.length;
+
+            return (
+              <article key={room.id} className={styles.roomCard} id={`quick-room-card-${room.room_number}`}>
+                {/* 1. Centered ROOM Header + Horizontal Line */}
+                <header className={styles.cardHeader}>
+                  <h3 className={styles.roomHeaderTitle}>{room.name}</h3>
+                </header>
+
+                {/* 2. Status Pill + Reservation Count & Stacked Guest Reservations */}
+                <div className={styles.cardBody}>
+                  <div className={styles.statusRow}>
+                    {renderStatusBadge(room.live_status)}
+                    <span className={styles.resCountLabel}>
+                      {resCount} {resCount === 1 ? "reservation" : "reservations"}
+                    </span>
                   </div>
-                  {renderStatusBadge(room.live_status)}
+
+                  {/* Stack every reservation beneath the previous one */}
+                  <div className={styles.guestList}>
+                    {resCount === 0 ? (
+                      <div className={styles.vacantNote}>No active holds or bookings</div>
+                    ) : (
+                      roomReservations.map((res) => (
+                        <div key={res.id} className={styles.guestEntry}>
+                          <div className={styles.guestName}>{res.guest_name}</div>
+                          <div className={styles.guestRef}>Ref: {res.booking_reference}</div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
 
-                <div className={styles.cardDetails} style={{ marginTop: "0.75rem" }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                    <Users size={13} /> Up to {room.capacity} Guests
-                  </span>
-                  <span className={styles.priceTag}>
-                    {room.price_per_night.toLocaleString()} LKR / night
-                  </span>
-                </div>
-              </div>
+                {/* 3. Centered Inspect Button & Bottom [Manual Book] [View] Bar */}
+                <div className={styles.cardFooter}>
+                  {resCount > 0 && (
+                    <div className={styles.inspectWrap}>
+                      <button
+                        type="button"
+                        onClick={() => onInspectRoom(room)}
+                        className={styles.inspectBtn}
+                        id={`quick-inspect-btn-${room.room_number}`}
+                      >
+                        Inspect
+                      </button>
+                    </div>
+                  )}
 
-              {/* Show guest & reference note when suite is currently held or occupied */}
-              {room.current_guest && (
-                <div className={styles.guestNote}>
-                  <strong>{room.current_guest}</strong>
-                  {room.current_ref ? ` · Ref: ${room.current_ref}` : ""}
+                  <div className={styles.bottomBtnRow}>
+                    <button
+                      type="button"
+                      onClick={() => onQuickBookRoom(room)}
+                      className={`btn btn-primary ${styles.manualBookBtn}`}
+                      id={`quick-book-btn-${room.room_number}`}
+                    >
+                      Manual Book
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onViewRoom(room)}
+                      className={`btn btn-secondary ${styles.viewBtn}`}
+                      id={`quick-view-btn-${room.room_number}`}
+                    >
+                      <Eye size={14} style={{ marginRight: "0.25rem" }} /> View
+                    </button>
+                  </div>
                 </div>
-              )}
-
-              {/* Contextual quick action depending on current room status */}
-              {room.live_status === "occupied" ? (
-                <button
-                  type="button"
-                  onClick={() => onQuickCheckOutRoom(room)}
-                  className={styles.cardActionBtn}
-                  id={`quick-checkout-btn-${room.room_number}`}
-                >
-                  Check Out & Release
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onQuickBookRoom(room)}
-                  className={styles.cardActionBtn}
-                  id={`quick-book-btn-${room.room_number}`}
-                >
-                  {room.live_status === "pending_hold" ? "Manual Book / Inspect" : "Book Manually"}
-                </button>
-              )}
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </section>
