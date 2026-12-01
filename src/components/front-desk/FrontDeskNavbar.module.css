@@ -1,0 +1,330 @@
+/* Fixed top navigation bar matching main Creek View Inn header style */
+.header {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 100%;
+  height: 80px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  transition: var(--transition);
+  background-color: var(--bg-primary);
+  backdrop-filter: blur(20px);
+  border: 1px solid transparent;
+  border-bottom-color: var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:global(.dark) .header {
+  background-color: var(--bg-dark-primary);
+  border-bottom-color: var(--border-dark);
+}
+
+/* Floating pill header transformation when user scrolls down */
+.scrolled {
+  top: 1.25rem;
+  width: 92%;
+  max-width: 1200px;
+  height: 70px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.88);
+  border-color: rgba(227, 230, 234, 0.8);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+:global(.dark) .scrolled {
+  background-color: rgba(23, 27, 33, 0.88);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+}
+
+.container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+/* Brand logo group */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-decoration: none;
+}
+
+.logoImgDark {
+  display: none;
+  height: 58px;
+  width: auto;
+  object-fit: contain;
+  transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.logoImgLight {
+  display: block;
+  height: 58px;
+  width: auto;
+  object-fit: contain;
+  transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:global(.dark) .logoImgDark {
+  display: block;
+}
+
+:global(.dark) .logoImgLight {
+  display: none;
+}
+
+.scrolled .logoImgDark,
+.scrolled .logoImgLight {
+  height: 46px;
+}
+
+.logoTextContainer {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.logoText {
+  font-family: var(--font-serif);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.1;
+  transition: var(--transition);
+}
+
+.scrolled .logoText {
+  font-size: 1.15rem;
+}
+
+.logoSubtitle {
+  font-family: var(--font-serif);
+  font-size: 0.68rem;
+  color: var(--primary-gold);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 600;
+  display: block;
+  margin-top: 3px;
+  line-height: 1;
+}
+
+/* Center desktop link list */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+.navLink {
+  font-family: var(--font-accent);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  position: relative;
+  padding: 0.5rem 0;
+  text-decoration: none;
+}
+
+.navLink:hover {
+  color: var(--primary-gold);
+}
+
+.navLink::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  height: 1.5px;
+  background-color: var(--primary-gold);
+  transition: var(--transition);
+}
+
+.navLinkActive {
+  composes: navLink;
+  color: var(--primary-gold) !important;
+  font-weight: 600;
+}
+
+.navLinkActive::after,
+.navLink:hover::after {
+  width: 100%;
+}
+
+/* Right actions wrapper */
+.cta {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.ctaLink {
+  font-size: 0.78rem !important;
+  padding: 0.5rem 1.25rem !important;
+  text-decoration: none;
+}
+
+/* Mobile menu hamburger icon */
+.burger {
+  display: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem;
+  z-index: 110;
+}
+
+.burgerLines {
+  display: block;
+  width: 24px;
+  height: 2px;
+  background-color: var(--text-primary);
+  position: relative;
+  transition: var(--transition);
+}
+
+.burgerLines::before,
+.burgerLines::after {
+  content: '';
+  position: absolute;
+  width: 24px;
+  height: 2px;
+  background-color: inherit;
+  left: 0;
+  transition: var(--transition);
+}
+
+.burgerLines::before {
+  top: -6px;
+}
+
+.burgerLines::after {
+  top: 6px;
+}
+
+.burgerOpen .burgerLines {
+  background-color: transparent !important;
+}
+
+.burgerOpen .burgerLines::before {
+  transform: rotate(45deg);
+  top: 0;
+  background-color: var(--text-primary) !important;
+}
+
+.burgerOpen .burgerLines::after {
+  transform: rotate(-45deg);
+  top: 0;
+  background-color: var(--text-primary) !important;
+}
+
+/* Slide-in mobile navigation drawer */
+.mobileDrawer {
+  position: fixed;
+  top: 0;
+  right: -100%;
+  width: 300px;
+  height: 100vh;
+  background-color: var(--bg-card);
+  box-shadow: var(--shadow-lg);
+  z-index: 105;
+  transition: var(--transition);
+  padding: 6rem 2rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.mobileDrawerOpen {
+  right: 0;
+}
+
+.drawerClose {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.25rem;
+  color: var(--text-secondary);
+  padding: 0.25rem 0.5rem;
+}
+
+.mobileNavLink {
+  font-family: var(--font-accent);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  display: block;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+}
+
+.mobileNavLink:hover,
+.mobileNavLinkActive {
+  color: var(--primary-gold);
+  border-color: var(--primary-gold);
+}
+
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  background-color: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  z-index: 102;
+  opacity: 0;
+  visibility: hidden;
+  transition: var(--transition);
+}
+
+.overlayOpen {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (max-width: 991px) {
+  .nav {
+    display: none;
+  }
+  .ctaLink {
+    display: none;
+  }
+  .burger {
+    display: block;
+  }
+}
+
+@media (max-width: 576px) {
+  .header {
+    height: 70px;
+  }
+  .scrolled {
+    top: 0.75rem;
+    width: 94%;
+    height: 60px;
+  }
+  .logoImgDark,
+  .logoImgLight {
+    height: 46px;
+  }
+  .logoText {
+    font-size: 1.15rem;
+  }
+}
