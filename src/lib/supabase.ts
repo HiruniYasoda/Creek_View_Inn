@@ -7,6 +7,10 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const ADMIN_USERNAME = process.env.NEXT_PUBLIC_ADMIN_USERNAME || process.env.ADMIN_USERNAME || 'admin_CVI';
 const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'Admin.cvi@998877';
 
+// Front Desk Officer portal credentials
+const FD_USERNAME = process.env.NEXT_PUBLIC_FD_USERNAME || process.env.FD_USERNAME || 'frontdesk';
+const FD_PASSWORD = process.env.NEXT_PUBLIC_FD_PASSWORD || process.env.FD_PASSWORD || 'FD@123';
+
 export const getValidAdminPassword = () => {
   if (typeof window !== "undefined") {
     const custom = localStorage.getItem("admin_custom_password");
@@ -829,11 +833,13 @@ const createMockSupabase = () => {
       if (typeof window !== "undefined") {
         const mockLoggedIn = localStorage.getItem("mock_admin_logged_in") === "true";
         if (mockLoggedIn) {
+          const role = localStorage.getItem("mock_staff_role") || "admin";
+          const email = role === "front_desk" ? FD_USERNAME : ADMIN_USERNAME;
           return {
             data: {
               session: {
-                access_token: "mock-token-xyz",
-                user: { email: ADMIN_USERNAME }
+                access_token: role === "front_desk" ? "mock-token-fd" : "mock-token-xyz",
+                user: { email, user_metadata: { role } }
               }
             },
             error: null
@@ -848,17 +854,30 @@ const createMockSupabase = () => {
     async signOut() {
       if (typeof window !== "undefined") {
         localStorage.removeItem("mock_admin_logged_in");
+        localStorage.removeItem("mock_staff_role");
       }
       return { error: null };
     },
     async signInWithPassword({ email, password }: any) {
+      if ((email === FD_USERNAME || email === "frontdesk_CVI") && password === FD_PASSWORD) {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("mock_admin_logged_in", "true");
+          localStorage.setItem("mock_staff_role", "front_desk");
+        }
+        const fdSession = {
+          access_token: "mock-token-fd",
+          user: { email: FD_USERNAME, user_metadata: { role: "front_desk" } }
+        };
+        return { data: { session: fdSession }, error: null };
+      }
       if ((email === ADMIN_USERNAME || email === "admin_CVI") && (password === ADMIN_PASSWORD || password === "Admin.cvi@998877")) {
         if (typeof window !== "undefined") {
           localStorage.setItem("mock_admin_logged_in", "true");
+          localStorage.setItem("mock_staff_role", "admin");
         }
         const mockSession = {
           access_token: "mock-token-xyz",
-          user: { email: ADMIN_USERNAME }
+          user: { email: ADMIN_USERNAME, user_metadata: { role: "admin" } }
         };
         return { data: { session: mockSession }, error: null };
       }
@@ -913,11 +932,13 @@ const getSupabaseClient = () => {
             if (authProp === 'getSession') {
               return async () => {
                 if (typeof window !== "undefined" && localStorage.getItem("mock_admin_logged_in") === "true") {
+                  const role = localStorage.getItem("mock_staff_role") || "admin";
+                  const email = role === "front_desk" ? FD_USERNAME : ADMIN_USERNAME;
                   return {
                     data: {
                       session: {
-                        access_token: "mock-token-xyz",
-                        user: { email: ADMIN_USERNAME }
+                        access_token: role === "front_desk" ? "mock-token-fd" : "mock-token-xyz",
+                        user: { email, user_metadata: { role } }
                       }
                     },
                     error: null
@@ -929,8 +950,11 @@ const getSupabaseClient = () => {
             if (authProp === 'getUser') {
               return async (token?: string) => {
                 const checkToken = token || (typeof window !== "undefined" ? localStorage.getItem("sb-access-token") : null);
+                if (checkToken === "mock-token-fd" || token === "mock-token-fd") {
+                  return { data: { user: { email: FD_USERNAME, user_metadata: { role: "front_desk" } } }, error: null };
+                }
                 if (checkToken === "mock-token-xyz" || token === "mock-token-xyz") {
-                  return { data: { user: { email: ADMIN_USERNAME } }, error: null };
+                  return { data: { user: { email: ADMIN_USERNAME, user_metadata: { role: "admin" } } }, error: null };
                 }
                 return authTarget.getUser(token);
               };
@@ -939,14 +963,28 @@ const getSupabaseClient = () => {
               return async ({ email, password }: any) => {
                 const validPass = getValidAdminPassword();
                 try {
+                  // Front Desk Officer credential check
+                  if ((email === FD_USERNAME || email === "frontdesk_CVI") && password === FD_PASSWORD) {
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("mock_admin_logged_in", "true");
+                      localStorage.setItem("mock_staff_role", "front_desk");
+                    }
+                    const fdSession = {
+                      access_token: "mock-token-fd",
+                      user: { email: FD_USERNAME, user_metadata: { role: "front_desk" } }
+                    };
+                    return { data: { session: fdSession }, error: null };
+                  }
+
                   // Direct check against configured or updated admin credentials
                   if ((email === ADMIN_USERNAME || email === "admin_CVI") && (password === validPass || password === ADMIN_PASSWORD || password === "Admin.cvi@998877")) {
                     if (typeof window !== "undefined") {
                       localStorage.setItem("mock_admin_logged_in", "true");
+                      localStorage.setItem("mock_staff_role", "admin");
                     }
                     const mockSession = {
                       access_token: "mock-token-xyz",
-                      user: { email: ADMIN_USERNAME }
+                      user: { email: ADMIN_USERNAME, user_metadata: { role: "admin" } }
                     };
                     return { data: { session: mockSession }, error: null };
                   }
@@ -955,19 +993,32 @@ const getSupabaseClient = () => {
                   if (!res.error) {
                     if (typeof window !== "undefined") {
                       localStorage.removeItem("mock_admin_logged_in");
+                      localStorage.removeItem("mock_staff_role");
                     }
                     return res;
                   }
                   
                   return res;
                 } catch (err) {
+                  if ((email === FD_USERNAME || email === "frontdesk_CVI") && password === FD_PASSWORD) {
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("mock_admin_logged_in", "true");
+                      localStorage.setItem("mock_staff_role", "front_desk");
+                    }
+                    const fdSession = {
+                      access_token: "mock-token-fd",
+                      user: { email: FD_USERNAME, user_metadata: { role: "front_desk" } }
+                    };
+                    return { data: { session: fdSession }, error: null };
+                  }
                   if ((email === ADMIN_USERNAME || email === "admin_CVI") && (password === validPass || password === ADMIN_PASSWORD || password === "Admin.cvi@998877")) {
                     if (typeof window !== "undefined") {
                       localStorage.setItem("mock_admin_logged_in", "true");
+                      localStorage.setItem("mock_staff_role", "admin");
                     }
                     const mockSession = {
                       access_token: "mock-token-xyz",
-                      user: { email: ADMIN_USERNAME }
+                      user: { email: ADMIN_USERNAME, user_metadata: { role: "admin" } }
                     };
                     return { data: { session: mockSession }, error: null };
                   }
@@ -979,6 +1030,7 @@ const getSupabaseClient = () => {
               return async () => {
                 if (typeof window !== "undefined") {
                   localStorage.removeItem("mock_admin_logged_in");
+                  localStorage.removeItem("mock_staff_role");
                 }
                 return authTarget.signOut();
               };
