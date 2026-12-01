@@ -28,6 +28,7 @@ interface FrontDeskContextValue {
   extendOrderHold: (orderId: string, extraHours?: number) => ActionResult;
   bookManualRoom: (payload: ManualBookPayload) => ActionResult;
   checkOutRoom: (roomId: string) => ActionResult;
+  cancelAllForRoom: (roomId: string) => ActionResult;
   updateSettings: (next: FrontDeskSettingsPreview) => void;
 }
 
@@ -297,6 +298,37 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  // Cancel all active pending/confirmed reservations attached to a specific room and free it
+  const cancelAllForRoom = (roomId: string): ActionResult => {
+    const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
+    const matchingCount = orders.filter(
+      (o) => (o.status === "pending" || o.status === "confirmed") && o.room_ids.includes(roomId)
+    ).length;
+
+    if (matchingCount === 0) {
+      return { ok: false, message: `No active reservations found for ${suite?.name || "this suite"}.` };
+    }
+
+    setOrders((prev) =>
+      prev.map((order) => {
+        if ((order.status === "pending" || order.status === "confirmed") && order.room_ids.includes(roomId)) {
+          return {
+            ...order,
+            status: "cancelled",
+            auto_expired: false,
+            special_requests: `[Cancelled via ${suite?.name || "Room"} Inspect]`,
+          };
+        }
+        return order;
+      })
+    );
+
+    return {
+      ok: true,
+      message: `Cancelled ${matchingCount} reservation(s) for ${suite?.name || "Suite"} — room is now Available.`,
+    };
+  };
+
   // Update dynamic booking settings (WhatsApp number & hold duration)
   const updateSettings = (next: FrontDeskSettingsPreview) => {
     setSettings(next);
@@ -315,6 +347,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         extendOrderHold,
         bookManualRoom,
         checkOutRoom,
+        cancelAllForRoom,
         updateSettings,
       }}
     >
