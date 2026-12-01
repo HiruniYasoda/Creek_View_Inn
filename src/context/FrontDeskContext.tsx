@@ -1,0 +1,335 @@
+"use client";
+
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import {
+  DEFAULT_FRONT_DESK_SETTINGS,
+  PREVIEW_FRONT_DESK_ROOMS,
+  PREVIEW_RESERVATIONS,
+  findOrderConflicts,
+  type FrontDeskReservationItem,
+  type FrontDeskRoomItem,
+  type FrontDeskSettingsPreview,
+  type ManualBookPayload,
+} from "@/components/front-desk/frontDeskTypes";
+
+interface ActionResult {
+  ok: boolean;
+  message: string;
+}
+
+interface FrontDeskContextValue {
+  orders: FrontDeskReservationItem[];
+  rooms: FrontDeskRoomItem[];
+  settings: FrontDeskSettingsPreview;
+  pendingCount: number;
+  confirmOrder: (orderId: string, releaseCompetingIds?: string[]) => ActionResult;
+  rejectOrder: (orderId: string) => ActionResult;
+  restoreExpiredOrder: (orderId: string) => ActionResult;
+  extendOrderHold: (orderId: string, extraHours?: number) => ActionResult;
+  bookManualRoom: (payload: ManualBookPayload) => ActionResult;
+  checkOutRoom: (roomId: string) => ActionResult;
+  updateSettings: (next: FrontDeskSettingsPreview) => void;
+}
+
+const FrontDeskContext = createContext<FrontDeskContextValue | undefined>(undefined);
+
+/**
+ * Shared state provider for the entire Front Desk portal (/front-desk/*).
+ * Automatically derives live room availability (Available / Pending Hold / Occupied)
+ * from active reservation orders so Confirm, Reject/Cancel, Restore, Book Room, and Check Out
+ * immediately reflect across all screens.
+ */
+export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
+  const [orders, setOrders] = useState<FrontDeskReservationItem[]>(PREVIEW_RESERVATIONS);
+  const [settings, setSettings] = useState<FrontDeskSettingsPreview>(DEFAULT_FRONT_DESK_SETTINGS);
+
+  // Live countdown ticker: decrements active hold timers every minute & frees rooms on 5h expiry
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setOrders((prev) =>
+        prev.map((order) => {
+          if (order.status !== "pending" || typeof order.hold_minutes_remaining !== "number") {
+            return order;
+          }
+          const nextMinutes = order.hold_minutes_remaining - 1;
+          if (nextMinutes <= 0) {
+            return {
+              ...order,
+              status: "cancelled",
+              hold_minutes_remaining: 0,
+              auto_expired: true,
+              expired_reason: `Auto-removed after ${settings.hold_duration_hours} hours without payment · ${order.room_labels.join(", ")} freed`,
+            };
+          }
+          return { ...order, hold_minutes_remaining: nextMinutes };
+        })
+      );
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, [settings.hold_duration_hours]);
+
+  // Derive live status of every room directly from active confirmed & pending orders
+  const rooms = useMemo<FrontDeskRoomItem[]>(() => {
+    return PREVIEW_FRONT_DESK_ROOMS.map((baseRoom) => {
+      const confirmedOrder = orders.find(
+        (o) => o.status === "confirmed" && o.room_ids.includes(baseRoom.id)
+      );
+      if (confirmedOrder) {
+        return {
+          ...baseRoom,
+          live_status: "occupied",
+          current_guest: confirmedOrder.guest_name,
+          current_ref: confirmedOrder.booking_reference,
+        };
+      }
+
+      const pendingOrder = orders.find(
+        (o) => o.status === "pending" && o.room_ids.includes(baseRoom.id)
+      );
+      if (pendingOrder) {
+        return {
+          ...baseRoom,
+          live_status: "pending_hold",
+          current_guest: pendingOrder.guest_name,
+          current_ref: pendingOrder.booking_reference,
+        };
+      }
+
+      return {
+        ...baseRoom,
+        live_status: "available",
+        current_guest: undefined,
+        current_ref: undefined,
+      };
+    });
+  }, [orders]);
+
+  // Count active awaiting holds for top badges & action buttons
+  const pendingCount = useMemo(
+    () => orders.filter((o) => o.status === "pending").length,
+    [orders]
+  );
+
+  // Confirm an order (verified payment) and optionally cancel overlapping competing holds
+  const confirmOrder = (orderId: string, releaseCompetingIds: string[] = []): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Order not found." };
+
+    const { confirmedConflicts } = findOrderConflicts(target, orders);
+    if (confirmedConflicts.length > 0) {
+      return {
+        ok: false,
+        message: "Cannot confirm: overlapping suite dates are already confirmed to another guest.",
+      };
+    }
+
+    setOrders((prev) =>
+      prev.map((order) => {
+        if (order.id === orderId) {
+          return {
+            ...order,
+            status: "confirmed",
+            auto_expired: false,
+            expired_reason: undefined,
+            hold_minutes_remaining: undefined,
+          };
+        }
+        if (releaseCompetingIds.includes(order.id)) {
+          return {
+            ...order,
+            status: "cancelled",
+            special_requests: "[Auto-cancelled after verified competing guest payment]",
+          };
+        }
+        return order;
+      })
+    );
+
+    return {
+      ok: true,
+      message: `Booking ${target.booking_reference} confirmed! Rooms (${target.room_labels.join(", ")}) marked Occupied.${
+        releaseCompetingIds.length > 0 ? ` Released ${releaseCompetingIds.length} competing hold(s).` : ""
+      }`,
+    };
+  };
+
+  // Reject / cancel a reservation and release its rooms back to Available (if no competing hold remains)
+  const rejectOrder = (orderId: string): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Order not found." };
+
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              status: "cancelled",
+              auto_expired: false,
+              special_requests: "[Cancelled / Rejected by Front Desk Officer]",
+            }
+          : order
+      )
+    );
+
+    return {
+      ok: true,
+      message: `Reservation ${target.booking_reference} cancelled and suite availability updated.`,
+    };
+  };
+
+  // Restore an expired hold back into active Pending Holds and update room availability
+  const restoreExpiredOrder = (orderId: string): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Expired order not found." };
+
+    const { confirmedConflicts } = findOrderConflicts(target, orders);
+    if (confirmedConflicts.length > 0) {
+      return {
+        ok: false,
+        message: `Cannot restore ${target.booking_reference}: suite is already confirmed to ${confirmedConflicts[0].guest_name}.`,
+      };
+    }
+
+    const freshHoldMinutes = Math.max(1, settings.hold_duration_hours) * 60;
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              status: "pending",
+              auto_expired: false,
+              expired_reason: undefined,
+              hold_minutes_remaining: freshHoldMinutes,
+            }
+          : order
+      )
+    );
+
+    return {
+      ok: true,
+      message: `Restored ${target.booking_reference} to Pending Holds (+${settings.hold_duration_hours}h) and updated room availability.`,
+    };
+  };
+
+  // Add extra hold hours to an active pending reservation
+  const extendOrderHold = (orderId: string, extraHours = 2): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Order not found." };
+
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              hold_minutes_remaining: Math.max(0, order.hold_minutes_remaining ?? 0) + extraHours * 60,
+            }
+          : order
+      )
+    );
+
+    return { ok: true, message: `Extended hold timer by +${extraHours} hours for ${target.booking_reference}.` };
+  };
+
+  // Manual walk-in / phone booking created from Landing page
+  const bookManualRoom = (payload: ManualBookPayload): ActionResult => {
+    const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === payload.roomId);
+    if (!suite) return { ok: false, message: "Selected room not found." };
+
+    const start = new Date(payload.checkIn).getTime();
+    const end = new Date(payload.checkOut).getTime();
+    const nights =
+      !isNaN(start) && !isNaN(end) && end > start
+        ? Math.ceil((end - start) / (1000 * 60 * 60 * 24))
+        : 1;
+
+    const isDirectConfirm = payload.paymentMode === "cash_paid";
+    const refNumber = `CVI-M${String(orders.length + 101)}`;
+    const newOrder: FrontDeskReservationItem = {
+      id: `manual-${orders.length + 1}`,
+      booking_reference: refNumber,
+      guest_name: payload.guestName.trim() || "Walk-In Guest",
+      guest_nic: payload.guestNic.trim() || "WALK-IN",
+      guest_phone: payload.guestPhone.trim() || "N/A",
+      guest_email: "walkin@creekviewinn.lk",
+      room_ids: [suite.id],
+      room_labels: [suite.name],
+      check_in: payload.checkIn || "2026-12-01",
+      check_out: payload.checkOut || "2026-12-02",
+      nights,
+      guests_count: suite.capacity,
+      total_price: suite.price_per_night * nights,
+      status: isDirectConfirm ? "confirmed" : "pending",
+      hold_minutes_remaining: isDirectConfirm ? undefined : settings.hold_duration_hours * 60,
+      special_requests: isDirectConfirm ? "Manual front-desk booking (Paid)" : "Manual front-desk pending hold",
+    };
+
+    setOrders((prev) => [newOrder, ...prev]);
+
+    return {
+      ok: true,
+      message: `${suite.name} booked for ${newOrder.guest_name} (${refNumber}) · Status: ${
+        isDirectConfirm ? "Occupied" : "Pending Hold"
+      }.`,
+    };
+  };
+
+  // Check out guest from an occupied suite and immediately return it to Available
+  const checkOutRoom = (roomId: string): ActionResult => {
+    const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
+    setOrders((prev) =>
+      prev.map((order) => {
+        if (order.status !== "confirmed" || !order.room_ids.includes(roomId)) {
+          return order;
+        }
+        if (order.room_ids.length <= 1) {
+          return { ...order, status: "checked_out" };
+        }
+        const remainingIds = order.room_ids.filter((id) => id !== roomId);
+        const remainingLabels = order.room_labels.filter((lbl) => lbl !== suite?.name);
+        return { ...order, room_ids: remainingIds, room_labels: remainingLabels };
+      })
+    );
+
+    return {
+      ok: true,
+      message: `Payment confirmed & ${suite?.name || "Suite"} checked out and released to Available.`,
+    };
+  };
+
+  // Update dynamic booking settings (WhatsApp number & hold duration)
+  const updateSettings = (next: FrontDeskSettingsPreview) => {
+    setSettings(next);
+  };
+
+  return (
+    <FrontDeskContext.Provider
+      value={{
+        orders,
+        rooms,
+        settings,
+        pendingCount,
+        confirmOrder,
+        rejectOrder,
+        restoreExpiredOrder,
+        extendOrderHold,
+        bookManualRoom,
+        checkOutRoom,
+        updateSettings,
+      }}
+    >
+      {children}
+    </FrontDeskContext.Provider>
+  );
+}
+
+/**
+ * Hook to access shared Front Desk state and synchronized availability actions.
+ */
+export function useFrontDesk() {
+  const ctx = useContext(FrontDeskContext);
+  if (!ctx) {
+    throw new Error("useFrontDesk must be used inside FrontDeskProvider");
+  }
+  return ctx;
+}
