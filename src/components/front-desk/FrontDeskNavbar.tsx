@@ -51,9 +51,8 @@ export default function FrontDeskNavbar() {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  const headerClass = `${styles.header} ${scrolled ? styles.scrolled : ""} ${
-    mobileMenuOpen ? styles.burgerOpen : ""
-  }`;
+  const headerClass = `${styles.header} ${scrolled ? styles.scrolled : ""} ${mobileMenuOpen ? styles.burgerOpen : ""
+    }`;
 
   // Determine whether a nav item matches the active route
   const isItemActive = (href: string) => {
@@ -107,13 +106,7 @@ export default function FrontDeskNavbar() {
 
           {/* Right CTA, Theme Switcher & Sign Out */}
           <div className={styles.cta}>
-            <Link
-              href="/front-desk/reservations"
-              className={`btn btn-primary ${styles.ctaLink}`}
-              id="front-desk-header-cta"
-            >
-              View Queue
-            </Link>
+
             <button
               type="button"
               onClick={handleLogout}

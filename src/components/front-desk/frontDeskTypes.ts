@@ -23,13 +23,16 @@ export interface FrontDeskRoomItem {
 export type ReservationStatus = "pending" | "confirmed" | "cancelled" | "checked_out";
 
 export interface ManualBookPayload {
-  roomId: string;
+  roomIds: string[];
   guestName: string;
   guestNic: string;
   guestPhone: string;
+  guestEmail?: string;
   checkIn: string;
   checkOut: string;
-  paymentMode: "cash_paid" | "bank_hold";
+  guestsCount?: number;
+  specialRequests?: string;
+  actionType: "hold" | "book";
 }
 
 export interface FrontDeskReservationItem {

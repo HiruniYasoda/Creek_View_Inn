@@ -232,10 +232,14 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     return { ok: true, message: `Extended hold timer by +${extraHours} hours for ${target.booking_reference}.` };
   };
 
-  // Manual walk-in / phone booking created from Landing page
+  // Multi-room walk-in / phone Hold or Direct Book created from /front-desk/book page
   const bookManualRoom = (payload: ManualBookPayload): ActionResult => {
-    const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === payload.roomId);
-    if (!suite) return { ok: false, message: "Selected room not found." };
+    const selectedSuites = PREVIEW_FRONT_DESK_ROOMS.filter((r) =>
+      payload.roomIds.includes(r.id)
+    );
+    if (selectedSuites.length === 0) {
+      return { ok: false, message: "Please select at least one room." };
+    }
 
     const start = new Date(payload.checkIn).getTime();
     const end = new Date(payload.checkOut).getTime();
@@ -244,34 +248,49 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         ? Math.ceil((end - start) / (1000 * 60 * 60 * 24))
         : 1;
 
-    const isDirectConfirm = payload.paymentMode === "cash_paid";
+    const nightlyTotal = selectedSuites.reduce((sum, s) => sum + s.price_per_night, 0);
+    const totalPrice = nightlyTotal * nights;
+    const totalCapacity = selectedSuites.reduce((sum, s) => sum + s.capacity, 0);
+    const isDirectBook = payload.actionType === "book";
     const refNumber = `CVI-M${String(orders.length + 101)}`;
+
     const newOrder: FrontDeskReservationItem = {
       id: `manual-${orders.length + 1}`,
       booking_reference: refNumber,
       guest_name: payload.guestName.trim() || "Walk-In Guest",
       guest_nic: payload.guestNic.trim() || "WALK-IN",
       guest_phone: payload.guestPhone.trim() || "N/A",
-      guest_email: "walkin@creekviewinn.lk",
-      room_ids: [suite.id],
-      room_labels: [suite.name],
-      check_in: payload.checkIn || "2026-12-01",
-      check_out: payload.checkOut || "2026-12-02",
+      guest_email: payload.guestEmail?.trim() || "walkin@creekviewinn.lk",
+      room_ids: selectedSuites.map((s) => s.id),
+      room_labels: selectedSuites.map((s) => s.name),
+      check_in: payload.checkIn || "2026-12-04",
+      check_out: payload.checkOut || "2026-12-05",
       nights,
-      guests_count: suite.capacity,
-      total_price: suite.price_per_night * nights,
-      status: isDirectConfirm ? "confirmed" : "pending",
-      hold_minutes_remaining: isDirectConfirm ? undefined : settings.hold_duration_hours * 60,
-      special_requests: isDirectConfirm ? "Manual front-desk booking (Paid)" : "Manual front-desk pending hold",
+      guests_count: payload.guestsCount && payload.guestsCount > 0 ? payload.guestsCount : totalCapacity,
+      total_price: totalPrice,
+      status: isDirectBook ? "confirmed" : "pending",
+      hold_minutes_remaining: isDirectBook ? undefined : settings.hold_duration_hours * 60,
+      special_requests:
+        payload.specialRequests?.trim() ||
+        (isDirectBook ? "Front desk manual booking (Payment verified)" : "Front desk pending hold (Payment verified)"),
     };
+
+    // Guard against overlapping confirmed reservations
+    const { confirmedConflicts } = findOrderConflicts(newOrder, orders);
+    if (confirmedConflicts.length > 0 && isDirectBook) {
+      return {
+        ok: false,
+        message: `Cannot book: one or more selected suites overlap confirmed stay ${confirmedConflicts[0].booking_reference}.`,
+      };
+    }
 
     setOrders((prev) => [newOrder, ...prev]);
 
     return {
       ok: true,
-      message: `${suite.name} booked for ${newOrder.guest_name} (${refNumber}) · Status: ${
-        isDirectConfirm ? "Occupied" : "Pending Hold"
-      }.`,
+      message: `${selectedSuites.map((s) => s.name).join(", ")} ${
+        isDirectBook ? "booked (Confirmed)" : `placed on ${settings.hold_duration_hours}h Hold`
+      } for ${newOrder.guest_name} (Ref: ${refNumber}).`,
     };
   };
 
