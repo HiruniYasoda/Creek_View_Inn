@@ -134,13 +134,26 @@ export default function FrontDeskManualBookPage() {
     });
   }, [rooms, orders, checkIn, checkOut]);
 
+  const selectableRooms = useMemo(
+    () => evaluatedRooms.filter((r) => r.dateStatus !== "occupied"),
+    [evaluatedRooms]
+  );
+
+  // Drop any selected room that becomes occupied when the officer changes dates
+  useEffect(() => {
+    const selectableIds = new Set(selectableRooms.map((r) => r.room.id));
+    setSelectedRoomIds((prev) => {
+      const next = prev.filter((id) => selectableIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [selectableRooms]);
+
   const availCounts = useMemo(
     () => ({
-      available: evaluatedRooms.filter((r) => r.dateStatus === "available").length,
-      pending: evaluatedRooms.filter((r) => r.dateStatus === "pending_hold").length,
-      occupied: evaluatedRooms.filter((r) => r.dateStatus === "occupied").length,
+      available: selectableRooms.filter((r) => r.dateStatus === "available").length,
+      pending: selectableRooms.filter((r) => r.dateStatus === "pending_hold").length,
     }),
-    [evaluatedRooms]
+    [selectableRooms]
   );
 
   // Calculate stay duration and live order total across all selected rooms
@@ -160,9 +173,8 @@ export default function FrontDeskManualBookPage() {
   const nightlyTotal = selectedRoomsList.reduce((sum, r) => sum + r.price_per_night, 0);
   const orderTotalPrice = nightlyTotal * nights;
 
-  // Toggle multi-room selection (disallows selecting suites Occupied for chosen dates)
-  const toggleRoomSelection = (roomId: string, status: RoomLiveStatus) => {
-    if (status === "occupied") return;
+  // Toggle multi-room selection for available or pending-hold suites
+  const toggleRoomSelection = (roomId: string) => {
     setErrorMsg("");
     setSelectedRoomIds((prev) =>
       prev.includes(roomId) ? prev.filter((id) => id !== roomId) : [...prev, roomId]
@@ -406,87 +418,93 @@ export default function FrontDeskManualBookPage() {
                 <div className={styles.availabilityMetaRow}>
                   <span className={styles.miniCountPill}>{availCounts.available} Available</span>
                   <span className={styles.miniCountPill}>{availCounts.pending} Pending Hold</span>
-                  <span className={styles.miniCountPill}>{availCounts.occupied} Occupied</span>
                 </div>
               </div>
 
-              <div className={styles.miniRoomsGrid}>
-                {evaluatedRooms.map(({ room, dateStatus }) => {
-                  const isSelected = selectedRoomIds.includes(room.id);
-                  const isOccupied = dateStatus === "occupied";
+              {selectableRooms.length === 0 ? (
+                <div
+                  style={{
+                    padding: "2rem 1rem",
+                    textAlign: "center",
+                    color: "var(--text-muted)",
+                    fontSize: "0.9rem",
+                    border: "1px dashed var(--border)",
+                    borderRadius: "var(--radius-lg)",
+                  }}
+                >
+                  All suites are already booked for the selected dates. Please choose another date range.
+                </div>
+              ) : (
+                <div className={styles.miniRoomsGrid}>
+                  {selectableRooms.map(({ room, dateStatus }) => {
+                    const isSelected = selectedRoomIds.includes(room.id);
 
-                  return (
-                    <motion.article
-                      key={room.id}
-                      whileHover={isOccupied ? undefined : { y: -4 }}
-                      whileTap={isOccupied ? undefined : { scale: 0.99 }}
-                      transition={{ duration: 0.18 }}
-                      onClick={() => toggleRoomSelection(room.id, dateStatus)}
-                      className={`${styles.miniCard} ${isSelected ? styles.miniCardSelected : ""} ${
-                        isOccupied ? styles.miniCardDisabled : ""
-                      }`}
-                      id={`book-mini-card-${room.room_number}`}
-                    >
-                      <div className={styles.miniCardTop}>
-                        <div>
-                          <h3 className={styles.miniRoomTitle}>{room.name}</h3>
-                          <div className={styles.miniRoomMeta}>
-                            {room.room_type} · {room.floor} · {room.capacity} Guests
+                    return (
+                      <motion.article
+                        key={room.id}
+                        whileHover={{ y: -4 }}
+                        whileTap={{ scale: 0.99 }}
+                        transition={{ duration: 0.18 }}
+                        onClick={() => toggleRoomSelection(room.id)}
+                        className={`${styles.miniCard} ${isSelected ? styles.miniCardSelected : ""}`}
+                        id={`book-mini-card-${room.room_number}`}
+                      >
+                        <div className={styles.miniCardTop}>
+                          <div>
+                            <h3 className={styles.miniRoomTitle}>{room.name}</h3>
+                            <div className={styles.miniRoomMeta}>
+                              {room.room_type} · {room.floor} · {room.capacity} Guests
+                            </div>
                           </div>
+
+                          {/* View Popup Eye Icon Button */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setViewRoomTarget(room);
+                            }}
+                            className={styles.eyeViewBtn}
+                            title={`View ${room.name} details & facilities`}
+                            aria-label={`View ${room.name} details`}
+                            id={`book-mini-view-${room.room_number}`}
+                          >
+                            <Eye size={15} />
+                          </button>
                         </div>
 
-                        {/* View Popup Eye Icon Button */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setViewRoomTarget(room);
-                          }}
-                          className={styles.eyeViewBtn}
-                          title={`View ${room.name} details & facilities`}
-                          aria-label={`View ${room.name} details`}
-                          id={`book-mini-view-${room.room_number}`}
-                        >
-                          <Eye size={15} />
-                        </button>
-                      </div>
-
-                      <div>
-                        {dateStatus === "available" && (
-                          <span className={styles.statusAvail}>Available</span>
-                        )}
-                        {dateStatus === "pending_hold" && (
-                          <span className={styles.statusPending}>
-                            <Clock size={11} /> Pending Hold
-                          </span>
-                        )}
-                        {dateStatus === "occupied" && (
-                          <span className={styles.statusOccupied}>Occupied for Dates</span>
-                        )}
-                      </div>
-
-                      <div className={styles.miniCardBottom}>
-                        <span className={styles.miniPrice}>
-                          {room.price_per_night.toLocaleString()} LKR / night
-                        </span>
-                        <span
-                          className={`${styles.selectPill} ${isSelected ? styles.selectPillActive : ""}`}
-                        >
-                          {isSelected ? (
-                            <>
-                              <Check size={12} /> Selected
-                            </>
-                          ) : isOccupied ? (
-                            "Unavailable"
-                          ) : (
-                            "+ Select"
+                        <div>
+                          {dateStatus === "available" && (
+                            <span className={styles.statusAvail}>Available</span>
                           )}
-                        </span>
-                      </div>
-                    </motion.article>
-                  );
-                })}
-              </div>
+                          {dateStatus === "pending_hold" && (
+                            <span className={styles.statusPending}>
+                              <Clock size={11} /> Pending Hold
+                            </span>
+                          )}
+                        </div>
+
+                        <div className={styles.miniCardBottom}>
+                          <span className={styles.miniPrice}>
+                            {room.price_per_night.toLocaleString()} LKR / night
+                          </span>
+                          <span
+                            className={`${styles.selectPill} ${isSelected ? styles.selectPillActive : ""}`}
+                          >
+                            {isSelected ? (
+                              <>
+                                <Check size={12} /> Selected
+                              </>
+                            ) : (
+                              "+ Select"
+                            )}
+                          </span>
+                        </div>
+                      </motion.article>
+                    );
+                  })}
+                </div>
+              )}
             </motion.section>
 
             {/* STEP 3: Separated Guest Registration Form */}
@@ -710,7 +728,8 @@ export default function FrontDeskManualBookPage() {
         onClose={() => setViewRoomTarget(null)}
         onOpenManualBook={(room) => {
           setViewRoomTarget(null);
-          if (!selectedRoomIds.includes(room.id) && room.live_status !== "occupied") {
+          const isSelectableForDates = selectableRooms.some((r) => r.room.id === room.id);
+          if (isSelectableForDates && !selectedRoomIds.includes(room.id)) {
             setSelectedRoomIds((prev) => [...prev, room.id]);
           }
         }}
