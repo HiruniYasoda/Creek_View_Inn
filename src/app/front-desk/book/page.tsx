@@ -14,6 +14,9 @@ import {
   CheckCircle2,
   Landmark,
   AlertTriangle,
+  Users,
+  UserCheck,
+  ArrowRight,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import { DEFAULT_BOOKING_SETTINGS } from "@/lib/bookingSettings";
@@ -40,7 +43,6 @@ function QueryPrefillSync({
     if (rId || cIn || cOut) {
       onPrefill(rId, cIn, cOut);
     }
-    // Run once on initial navigation
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -49,25 +51,29 @@ function QueryPrefillSync({
 
 /**
  * Dedicated Front Desk Multi-Room Manual Booking & Hold Page.
- * Replaces popup modal: captures stay dates & guest info, renders multi-select mini room cards
- * with View details popup, displays hotel payment details, and requires officer payment
- * verification tickbox before unlocking either Hold or Book buttons.
+ * Flow:
+ * 1. Centered Eye-Catching Date Filter Cards (Check-In, Nights badge, Check-Out, Guests)
+ * 2. Live Available Rooms Multi-Select Mini Cards + Eye View Details Popup
+ * 3. Separated Guest Details Form
+ * 4. Payment Details & Order Summary + Verification Tickbox + Frozen-Until-Checked Hold & Book
  */
 export default function FrontDeskManualBookPage() {
   const { rooms, orders, settings, bookManualRoom } = useFrontDesk();
 
-  // Stay dates & guest form state (defaults initialized on mount to avoid SSR time mismatch)
+  // Stay dates & guest form state (initialized safely on client mount)
   const [todayStr, setTodayStr] = useState("");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
+  const [guestsCount, setGuestsCount] = useState("2");
+
+  // Separated Guest Form fields
   const [guestName, setGuestName] = useState("");
   const [guestNic, setGuestNic] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
-  const [guestsCount, setGuestsCount] = useState("2");
   const [specialRequests, setSpecialRequests] = useState("");
 
-  // Multi-room selection, popup inspection, and verification gate
+  // Multi-room selection, modal inspection, and verification gate
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [viewRoomTarget, setViewRoomTarget] = useState<FrontDeskRoomItem | null>(null);
   const [paymentVerified, setPaymentVerified] = useState(false);
@@ -125,9 +131,18 @@ export default function FrontDeskManualBookPage() {
         dateStatus = "pending_hold";
       }
 
-      return { room, dateStatus, overlapCount: overlappingOrders.length };
+      return { room, dateStatus };
     });
   }, [rooms, orders, checkIn, checkOut]);
+
+  const availCounts = useMemo(
+    () => ({
+      available: evaluatedRooms.filter((r) => r.dateStatus === "available").length,
+      pending: evaluatedRooms.filter((r) => r.dateStatus === "pending_hold").length,
+      occupied: evaluatedRooms.filter((r) => r.dateStatus === "occupied").length,
+    }),
+    [evaluatedRooms]
+  );
 
   // Calculate stay duration and live order total across all selected rooms
   const nights = useMemo(() => {
@@ -146,7 +161,7 @@ export default function FrontDeskManualBookPage() {
   const nightlyTotal = selectedRoomsList.reduce((sum, r) => sum + r.price_per_night, 0);
   const orderTotalPrice = nightlyTotal * nights;
 
-  // Toggle multi-room selection (prevents selecting suites already Occupied for chosen dates)
+  // Toggle multi-room selection (disallows selecting suites Occupied for chosen dates)
   const toggleRoomSelection = (roomId: string, status: RoomLiveStatus) => {
     if (status === "occupied") return;
     setErrorMsg("");
@@ -177,7 +192,7 @@ export default function FrontDeskManualBookPage() {
       return;
     }
     if (selectedRoomIds.length === 0) {
-      setErrorMsg("Please select at least one room from the mini room cards.");
+      setErrorMsg("Please select at least one room from the available suites.");
       return;
     }
 
@@ -240,9 +255,9 @@ export default function FrontDeskManualBookPage() {
       {/* Top Page Header */}
       <motion.header
         className={styles.topBar}
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
+        transition={{ duration: 0.25 }}
       >
         <div>
           <Link href="/front-desk" className={styles.backLink} id="book-page-back-link">
@@ -250,7 +265,7 @@ export default function FrontDeskManualBookPage() {
           </Link>
           <h1 className={styles.pageTitle}>Manual Room Booking</h1>
           <p className={styles.pageSubtitle}>
-            Select stay dates, choose one or multiple available suites, inspect facilities, and verify payment to Hold or Book.
+            Choose stay dates first, pick available suites, fill guest details, and verify payment to Hold or Book.
           </p>
         </div>
 
@@ -295,59 +310,73 @@ export default function FrontDeskManualBookPage() {
         ) : (
           <motion.div
             key="booking-form-flow"
-            style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}
+            style={{ display: "flex", flexDirection: "column", gap: "1.75rem" }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.25 }}
           >
-            {/* STEP 1: Stay Dates & Guest Details */}
+            {/* STEP 1: Eye-Catching Centered Date Selection Spotlight Card */}
             <motion.section
-              className={styles.sectionCard}
+              className={styles.dateSpotlightSection}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.32, delay: 0.05 }}
-              aria-label="Stay Dates and Guest Information"
+              transition={{ duration: 0.3, delay: 0.04 }}
+              aria-label="Stay Dates Filter"
             >
-              <div className={styles.sectionHeader}>
-                <h2 className={styles.sectionTitle}>
-                  <span className={styles.sectionStepBadge}>1</span>
-                  <Calendar size={18} color="var(--primary-gold)" />
-                  Stay Dates & Guest Details
-                </h2>
-                <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                  {nights} {nights === 1 ? "Night" : "Nights"} Stay
+              <div className={styles.spotlightHeader}>
+                <span className={styles.spotlightEyebrow}>
+                  <Calendar size={13} /> Step 1 · Check Availability Dates
                 </span>
+                <h2 className={styles.spotlightTitle}>Select Stay Dates & Guests</h2>
+                <p className={styles.spotlightSub}>
+                  Available suites below update immediately as you choose Check-In and Check-Out dates.
+                </p>
               </div>
 
-              <div className={styles.formGrid}>
-                <div>
-                  <label className="form-label" htmlFor="fd-page-checkin">Check-In Date</label>
+              <div className={styles.dateCardsRow}>
+                {/* Check-In Date Card */}
+                <div className={styles.datePickerCard}>
+                  <label htmlFor="fd-page-checkin" className={styles.dateCardLabel}>
+                    <Calendar size={14} /> Check-In Date
+                  </label>
                   <input
                     id="fd-page-checkin"
                     type="date"
                     min={todayStr || undefined}
                     value={checkIn}
                     onChange={(e) => setCheckIn(e.target.value)}
-                    className={styles.inputField}
+                    className={styles.dateCardInput}
                     required
                   />
                 </div>
 
-                <div>
-                  <label className="form-label" htmlFor="fd-page-checkout">Check-Out Date</label>
+                {/* Live Nights Connector Badge */}
+                <div className={styles.nightsConnector} aria-live="polite">
+                  <span>{nights} {nights === 1 ? "Night" : "Nights"}</span>
+                  <ArrowRight size={14} />
+                </div>
+
+                {/* Check-Out Date Card */}
+                <div className={styles.datePickerCard}>
+                  <label htmlFor="fd-page-checkout" className={styles.dateCardLabel}>
+                    <Calendar size={14} /> Check-Out Date
+                  </label>
                   <input
                     id="fd-page-checkout"
                     type="date"
                     min={checkIn || todayStr || undefined}
                     value={checkOut}
                     onChange={(e) => setCheckOut(e.target.value)}
-                    className={styles.inputField}
+                    className={styles.dateCardInput}
                     required
                   />
                 </div>
 
-                <div>
-                  <label className="form-label" htmlFor="fd-page-guests">Total Guests</label>
+                {/* Guests Count Card */}
+                <div className={styles.datePickerCard}>
+                  <label htmlFor="fd-page-guests" className={styles.dateCardLabel}>
+                    <Users size={14} /> Guests
+                  </label>
                   <input
                     id="fd-page-guests"
                     type="number"
@@ -355,92 +384,31 @@ export default function FrontDeskManualBookPage() {
                     max={20}
                     value={guestsCount}
                     onChange={(e) => setGuestsCount(e.target.value)}
-                    className={styles.inputField}
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label" htmlFor="fd-page-guest-name">Guest Full Name *</label>
-                  <input
-                    id="fd-page-guest-name"
-                    type="text"
-                    placeholder="e.g. Kamal Perera"
-                    value={guestName}
-                    onChange={(e) => setGuestName(e.target.value)}
-                    className={styles.inputField}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label" htmlFor="fd-page-guest-nic">NIC / Passport No. *</label>
-                  <input
-                    id="fd-page-guest-nic"
-                    type="text"
-                    placeholder="e.g. 199512304567"
-                    value={guestNic}
-                    onChange={(e) => setGuestNic(e.target.value)}
-                    className={styles.inputField}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label" htmlFor="fd-page-guest-phone">Phone / WhatsApp *</label>
-                  <input
-                    id="fd-page-guest-phone"
-                    type="tel"
-                    placeholder="+94 77 123 4567"
-                    value={guestPhone}
-                    onChange={(e) => setGuestPhone(e.target.value)}
-                    className={styles.inputField}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label" htmlFor="fd-page-guest-email">Email Address</label>
-                  <input
-                    id="fd-page-guest-email"
-                    type="email"
-                    placeholder="guest@example.com"
-                    value={guestEmail}
-                    onChange={(e) => setGuestEmail(e.target.value)}
-                    className={styles.inputField}
-                  />
-                </div>
-
-                <div className={styles.spanTwo}>
-                  <label className="form-label" htmlFor="fd-page-requests">Special Requests / Remarks</label>
-                  <input
-                    id="fd-page-requests"
-                    type="text"
-                    placeholder="Optional notes, room heater request, transfer remark..."
-                    value={specialRequests}
-                    onChange={(e) => setSpecialRequests(e.target.value)}
-                    className={styles.inputField}
+                    className={styles.dateCardInput}
                   />
                 </div>
               </div>
             </motion.section>
 
-            {/* STEP 2: Mini Room Cards with Multi-Select & View Popup */}
+            {/* STEP 2: Available Rooms Multi-Select Mini Cards + Eye View Popup */}
             <motion.section
               className={styles.sectionCard}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.32, delay: 0.12 }}
+              transition={{ duration: 0.3, delay: 0.1 }}
               aria-label="Select Available Rooms"
             >
               <div className={styles.sectionHeader}>
                 <h2 className={styles.sectionTitle}>
                   <span className={styles.sectionStepBadge}>2</span>
                   <BedDouble size={18} color="var(--primary-gold)" />
-                  Select Suites (Multiple Selection Allowed)
+                  Available Rooms for Selected Dates
                 </h2>
-                <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                  Click a card to select/unselect · Use the eye icon to view facilities
-                </span>
+                <div className={styles.availabilityMetaRow}>
+                  <span className={styles.miniCountPill}>{availCounts.available} Available</span>
+                  <span className={styles.miniCountPill}>{availCounts.pending} Pending Hold</span>
+                  <span className={styles.miniCountPill}>{availCounts.occupied} Occupied</span>
+                </div>
               </div>
 
               <div className={styles.miniRoomsGrid}>
@@ -452,7 +420,7 @@ export default function FrontDeskManualBookPage() {
                     <motion.article
                       key={room.id}
                       layout
-                      whileHover={isOccupied ? undefined : { y: -4 }}
+                      whileHover={isOccupied ? undefined : { y: -5 }}
                       whileTap={isOccupied ? undefined : { scale: 0.99 }}
                       transition={{ duration: 0.18 }}
                       onClick={() => toggleRoomSelection(room.id, dateStatus)}
@@ -469,7 +437,7 @@ export default function FrontDeskManualBookPage() {
                           </div>
                         </div>
 
-                        {/* View Popup Icon Button */}
+                        {/* View Popup Eye Icon Button */}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -485,7 +453,6 @@ export default function FrontDeskManualBookPage() {
                         </button>
                       </div>
 
-                      {/* Date Status Pill */}
                       <div>
                         {dateStatus === "available" && (
                           <span className={styles.statusAvail}>Available</span>
@@ -500,7 +467,6 @@ export default function FrontDeskManualBookPage() {
                         )}
                       </div>
 
-                      {/* Nightly Price & Multi-Select Status Pill */}
                       <div className={styles.miniCardBottom}>
                         <span className={styles.miniPrice}>
                           {room.price_per_night.toLocaleString()} LKR / night
@@ -525,17 +491,104 @@ export default function FrontDeskManualBookPage() {
               </div>
             </motion.section>
 
-            {/* STEP 3: Payment Details, Order Summary, Verification Checkbox & Hold / Book */}
+            {/* STEP 3: Separated Guest Registration Form */}
             <motion.section
               className={styles.sectionCard}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.32, delay: 0.18 }}
-              aria-label="Payment Details and Confirmation"
+              transition={{ duration: 0.3, delay: 0.16 }}
+              aria-label="Guest Information Form"
             >
               <div className={styles.sectionHeader}>
                 <h2 className={styles.sectionTitle}>
                   <span className={styles.sectionStepBadge}>3</span>
+                  <UserCheck size={18} color="var(--primary-gold)" />
+                  Guest Details
+                </h2>
+                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                  {selectedRoomsList.length > 0
+                    ? `Booking: ${selectedRoomsList.map((r) => r.name).join(", ")}`
+                    : "Select suites above"}
+                </span>
+              </div>
+
+              <div className={styles.formGrid}>
+                <div className={styles.formField}>
+                  <label className="form-label" htmlFor="fd-page-guest-name">Guest Full Name *</label>
+                  <input
+                    id="fd-page-guest-name"
+                    type="text"
+                    placeholder="e.g. Kamal Perera"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    className={styles.inputField}
+                    required
+                  />
+                </div>
+
+                <div className={styles.formField}>
+                  <label className="form-label" htmlFor="fd-page-guest-nic">NIC / Passport No. *</label>
+                  <input
+                    id="fd-page-guest-nic"
+                    type="text"
+                    placeholder="e.g. 199512304567"
+                    value={guestNic}
+                    onChange={(e) => setGuestNic(e.target.value)}
+                    className={styles.inputField}
+                    required
+                  />
+                </div>
+
+                <div className={styles.formField}>
+                  <label className="form-label" htmlFor="fd-page-guest-phone">Phone / WhatsApp *</label>
+                  <input
+                    id="fd-page-guest-phone"
+                    type="tel"
+                    placeholder="+94 77 123 4567"
+                    value={guestPhone}
+                    onChange={(e) => setGuestPhone(e.target.value)}
+                    className={styles.inputField}
+                    required
+                  />
+                </div>
+
+                <div className={styles.formField}>
+                  <label className="form-label" htmlFor="fd-page-guest-email">Email Address</label>
+                  <input
+                    id="fd-page-guest-email"
+                    type="email"
+                    placeholder="guest@example.com"
+                    value={guestEmail}
+                    onChange={(e) => setGuestEmail(e.target.value)}
+                    className={styles.inputField}
+                  />
+                </div>
+
+                <div className={`${styles.formField} ${styles.spanTwo}`}>
+                  <label className="form-label" htmlFor="fd-page-requests">Special Requests / Remarks</label>
+                  <input
+                    id="fd-page-requests"
+                    type="text"
+                    placeholder="Optional notes, room heater request, bank slip remark..."
+                    value={specialRequests}
+                    onChange={(e) => setSpecialRequests(e.target.value)}
+                    className={styles.inputField}
+                  />
+                </div>
+              </div>
+            </motion.section>
+
+            {/* STEP 4: Payment Details, Order Summary, Verification Checkbox & Hold / Book */}
+            <motion.section
+              className={styles.sectionCard}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.22 }}
+              aria-label="Payment Details and Confirmation"
+            >
+              <div className={styles.sectionHeader}>
+                <h2 className={styles.sectionTitle}>
+                  <span className={styles.sectionStepBadge}>4</span>
                   <Landmark size={18} color="var(--primary-gold)" />
                   Payment Details & Reservation Action
                 </h2>
