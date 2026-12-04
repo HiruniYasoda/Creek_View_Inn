@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   Users,
   UserCheck,
-  ArrowRight,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import { DEFAULT_BOOKING_SETTINGS } from "@/lib/bookingSettings";
@@ -315,7 +314,7 @@ export default function FrontDeskManualBookPage() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.25 }}
           >
-            {/* STEP 1: Eye-Catching Centered Date Selection Spotlight Card */}
+            {/* Eye-Catching Full-Width Date Selection Spotlight Card */}
             <motion.section
               className={styles.dateSpotlightSection}
               initial={{ opacity: 0, y: 14 }}
@@ -324,9 +323,6 @@ export default function FrontDeskManualBookPage() {
               aria-label="Stay Dates Filter"
             >
               <div className={styles.spotlightHeader}>
-                <span className={styles.spotlightEyebrow}>
-                  <Calendar size={13} /> Step 1 · Check Availability Dates
-                </span>
                 <h2 className={styles.spotlightTitle}>Select Stay Dates & Guests</h2>
                 <p className={styles.spotlightSub}>
                   Available suites below update immediately as you choose Check-In and Check-Out dates.
@@ -334,7 +330,7 @@ export default function FrontDeskManualBookPage() {
               </div>
 
               <div className={styles.dateCardsRow}>
-                {/* Check-In Date Card */}
+                {/* 1. Check-In Date Card */}
                 <div className={styles.datePickerCard}>
                   <label htmlFor="fd-page-checkin" className={styles.dateCardLabel}>
                     <Calendar size={14} /> Check-In Date
@@ -350,13 +346,7 @@ export default function FrontDeskManualBookPage() {
                   />
                 </div>
 
-                {/* Live Nights Connector Badge */}
-                <div className={styles.nightsConnector} aria-live="polite">
-                  <span>{nights} {nights === 1 ? "Night" : "Nights"}</span>
-                  <ArrowRight size={14} />
-                </div>
-
-                {/* Check-Out Date Card */}
+                {/* 2. Check-Out Date Card */}
                 <div className={styles.datePickerCard}>
                   <label htmlFor="fd-page-checkout" className={styles.dateCardLabel}>
                     <Calendar size={14} /> Check-Out Date
@@ -372,10 +362,20 @@ export default function FrontDeskManualBookPage() {
                   />
                 </div>
 
-                {/* Guests Count Card */}
+                {/* 3. Duration Card (No Arrow) */}
+                <div className={styles.datePickerCard}>
+                  <span className={styles.dateCardLabel}>
+                    <Clock size={14} /> Duration
+                  </span>
+                  <div className={styles.durationValueBox} aria-live="polite" id="fd-page-duration-box">
+                    {nights} {nights === 1 ? "day" : "days"}
+                  </div>
+                </div>
+
+                {/* 4. Guest Count Card */}
                 <div className={styles.datePickerCard}>
                   <label htmlFor="fd-page-guests" className={styles.dateCardLabel}>
-                    <Users size={14} /> Guests
+                    <Users size={14} /> Guest Count
                   </label>
                   <input
                     id="fd-page-guests"
@@ -390,7 +390,7 @@ export default function FrontDeskManualBookPage() {
               </div>
             </motion.section>
 
-            {/* STEP 2: Available Rooms Multi-Select Mini Cards + Eye View Popup */}
+            {/* Available Rooms Multi-Select Mini Cards + Eye View Popup */}
             <motion.section
               className={styles.sectionCard}
               initial={{ opacity: 0, y: 14 }}
@@ -400,7 +400,6 @@ export default function FrontDeskManualBookPage() {
             >
               <div className={styles.sectionHeader}>
                 <h2 className={styles.sectionTitle}>
-                  <span className={styles.sectionStepBadge}>2</span>
                   <BedDouble size={18} color="var(--primary-gold)" />
                   Available Rooms for Selected Dates
                 </h2>
@@ -419,8 +418,7 @@ export default function FrontDeskManualBookPage() {
                   return (
                     <motion.article
                       key={room.id}
-                      layout
-                      whileHover={isOccupied ? undefined : { y: -5 }}
+                      whileHover={isOccupied ? undefined : { y: -4 }}
                       whileTap={isOccupied ? undefined : { scale: 0.99 }}
                       transition={{ duration: 0.18 }}
                       onClick={() => toggleRoomSelection(room.id, dateStatus)}
@@ -501,7 +499,6 @@ export default function FrontDeskManualBookPage() {
             >
               <div className={styles.sectionHeader}>
                 <h2 className={styles.sectionTitle}>
-                  <span className={styles.sectionStepBadge}>3</span>
                   <UserCheck size={18} color="var(--primary-gold)" />
                   Guest Details
                 </h2>
@@ -588,7 +585,6 @@ export default function FrontDeskManualBookPage() {
             >
               <div className={styles.sectionHeader}>
                 <h2 className={styles.sectionTitle}>
-                  <span className={styles.sectionStepBadge}>4</span>
                   <Landmark size={18} color="var(--primary-gold)" />
                   Payment Details & Reservation Action
                 </h2>
