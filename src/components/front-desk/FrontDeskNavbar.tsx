@@ -13,7 +13,7 @@ const FRONT_DESK_NAV_ITEMS = [
   { label: "Home", href: "/front-desk" },
   { label: "Reservations", href: "/front-desk/reservations" },
   { label: "Availability", href: "/front-desk#quick-availability" },
-  { label: "Book Room", href: "/front-desk?action=book" },
+  { label: "Book Room", href: "/front-desk/book" },
   { label: "Check Out", href: "/front-desk?action=checkout" },
 ];
 

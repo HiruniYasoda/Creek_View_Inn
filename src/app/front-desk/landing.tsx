@@ -15,13 +15,9 @@ import { useFrontDesk } from "@/context/FrontDeskContext";
 import type {
   FrontDeskReservationItem,
   FrontDeskRoomItem,
-  ManualBookPayload,
 } from "@/components/front-desk/frontDeskTypes";
 import QuickAvailabilityFilter from "@/components/front-desk/QuickAvailabilityFilter";
-import {
-  ManualBookRoomModal,
-  CheckOutModal,
-} from "@/components/front-desk/FrontDeskActionModals";
+import { CheckOutModal } from "@/components/front-desk/FrontDeskActionModals";
 import {
   RoomDetailsViewModal,
   InspectRoomReservationsModal,
@@ -29,44 +25,34 @@ import {
 import styles from "./landing.module.css";
 
 /**
- * Listens for optional ?action=book or ?action=checkout URL queries from the navbar
+ * Listens for optional ?action=checkout URL query from the navbar
  * without blocking Next.js static prerendering.
  */
-function QueryActionSync({
-  onOpenBook,
-  onOpenCheckOut,
-}: {
-  onOpenBook: () => void;
-  onOpenCheckOut: () => void;
-}) {
+function QueryActionSync({ onOpenCheckOut }: { onOpenCheckOut: () => void }) {
   const searchParams = useSearchParams();
   const router = useRouter();
 
   useEffect(() => {
     const action = searchParams.get("action");
-    if (action === "book") {
-      onOpenBook();
-      router.replace("/front-desk", { scroll: false });
-    } else if (action === "checkout") {
+    if (action === "checkout") {
       onOpenCheckOut();
       router.replace("/front-desk", { scroll: false });
     }
-  }, [searchParams, onOpenBook, onOpenCheckOut, router]);
+  }, [searchParams, onOpenCheckOut, router]);
 
   return null;
 }
 
 /**
- * Simple Front Desk Landing Page featuring Book Room, Check Out, Reservations link,
- * and a quick right-now status & availability filter synchronized with shared FrontDeskContext.
+ * Simple Front Desk Landing Page featuring Book Room (/front-desk/book), Check Out,
+ * Reservations link, and a quick date-based room availability filter.
  */
 export default function FrontDeskLanding() {
-  // Read live derived rooms, orders, and actions from shared FrontDeskContext
-  const { rooms, orders, pendingCount, bookManualRoom, checkOutRoom, cancelAllForRoom } = useFrontDesk();
-  const [bookModalOpen, setBookModalOpen] = useState(false);
+  const router = useRouter();
+  const { rooms, orders, pendingCount, checkOutRoom, cancelAllForRoom } = useFrontDesk();
+
   const [checkOutModalOpen, setCheckOutModalOpen] = useState(false);
   const [focusedRoom, setFocusedRoom] = useState<FrontDeskRoomItem | null>(null);
-  const [prefillDates, setPrefillDates] = useState<{ checkIn?: string; checkOut?: string }>({});
   const [viewRoomModalTarget, setViewRoomModalTarget] = useState<FrontDeskRoomItem | null>(null);
   const [inspectModalState, setInspectModalState] = useState<{
     room: FrontDeskRoomItem;
@@ -74,27 +60,24 @@ export default function FrontDeskLanding() {
   } | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState("");
 
-  // Open manual booking dialog optionally targeting a specific suite & filtered dates
-  const openManualBook = (
+  // Navigate to dedicated /front-desk/book page with optional suite & date query prefill
+  const navigateToBookPage = (
     room: FrontDeskRoomItem | null = null,
     checkIn?: string,
     checkOut?: string
   ) => {
-    setFocusedRoom(room);
-    setPrefillDates({ checkIn, checkOut });
-    setBookModalOpen(true);
+    const params = new URLSearchParams();
+    if (room?.id) params.set("roomId", room.id);
+    if (checkIn) params.set("checkIn", checkIn);
+    if (checkOut) params.set("checkOut", checkOut);
+    const qs = params.toString();
+    router.push(qs ? `/front-desk/book?${qs}` : "/front-desk/book");
   };
 
   // Open guest check-out dialog optionally targeting a specific occupied suite
   const openCheckOut = (room: FrontDeskRoomItem | null = null) => {
     setFocusedRoom(room);
     setCheckOutModalOpen(true);
-  };
-
-  // Submit manual walk-in booking to shared context & update live availability
-  const handleManualBook = (payload: ManualBookPayload) => {
-    const res = bookManualRoom(payload);
-    setFeedbackMsg(res.message);
   };
 
   // Release occupied suite on check-out & update live availability
@@ -107,10 +90,7 @@ export default function FrontDeskLanding() {
     <div className={styles.landingWrapper} id="front-desk-landing">
       {/* Sync URL navbar triggers inside Suspense */}
       <Suspense fallback={null}>
-        <QueryActionSync
-          onOpenBook={() => openManualBook(null)}
-          onOpenCheckOut={() => openCheckOut(null)}
-        />
+        <QueryActionSync onOpenCheckOut={() => openCheckOut(null)} />
       </Suspense>
 
       {/* Top Welcome & Pending Queue Indicator */}
@@ -150,9 +130,9 @@ export default function FrontDeskLanding() {
         </div>
       )}
 
-      {/* Three Core Action Buttons / Cards: Book Room, Check Out, Reservations */}
+      {/* Three Core Action Cards: Book Room (/front-desk/book), Check Out, Reservations */}
       <section className={styles.actionsGrid} aria-label="Core front desk actions">
-        {/* Action 1: Book Room Manually */}
+        {/* Action 1: Book Room Manually (Dedicated Multi-Room Page) */}
         <div className={styles.actionCard} id="action-card-book-room">
           <div>
             <div className={styles.iconBoxGold}>
@@ -160,18 +140,17 @@ export default function FrontDeskLanding() {
             </div>
             <h2 className={styles.actionTitle}>Book Room</h2>
             <p className={styles.actionDesc}>
-              Reserve a suite manually for walk-in guests, phone inquiries, or direct front-desk check-ins.
+              Open the multi-room reservation page for walk-in guests, phone inquiries, or direct holds.
             </p>
           </div>
           <div className={styles.actionFooter}>
-            <button
-              type="button"
-              onClick={() => openManualBook(null)}
+            <Link
+              href="/front-desk/book"
               className={`btn btn-primary ${styles.actionButton}`}
               id="landing-book-room-btn"
             >
               Book Room Manually <ArrowRight size={16} />
-            </button>
+            </Link>
           </div>
         </div>
 
@@ -221,28 +200,18 @@ export default function FrontDeskLanding() {
         </div>
       </section>
 
-      {/* Quick Right-Now Room Status & Availability Filter */}
+      {/* Quick Right-Now Room Status & Date Availability Filter */}
       <QuickAvailabilityFilter
         rooms={rooms}
         orders={orders}
-        onQuickBookRoom={(room, checkIn, checkOut) => openManualBook(room, checkIn, checkOut)}
+        onQuickBookRoom={(room, checkIn, checkOut) => navigateToBookPage(room, checkIn, checkOut)}
         onViewRoom={(room) => setViewRoomModalTarget(room)}
         onInspectRoom={(room, matchedReservations) =>
           setInspectModalState({ room, reservations: matchedReservations })
         }
       />
 
-      {/* Front-End Action Dialogs */}
-      <ManualBookRoomModal
-        isOpen={bookModalOpen}
-        rooms={rooms}
-        preselectedRoom={focusedRoom}
-        defaultCheckIn={prefillDates.checkIn}
-        defaultCheckOut={prefillDates.checkOut}
-        onClose={() => setBookModalOpen(false)}
-        onPreviewBook={handleManualBook}
-      />
-
+      {/* Action & Inspection Modals */}
       <CheckOutModal
         isOpen={checkOutModalOpen}
         rooms={rooms}
@@ -254,7 +223,7 @@ export default function FrontDeskLanding() {
       <RoomDetailsViewModal
         room={viewRoomModalTarget}
         onClose={() => setViewRoomModalTarget(null)}
-        onOpenManualBook={(room) => openManualBook(room)}
+        onOpenManualBook={(room) => navigateToBookPage(room)}
       />
 
       <InspectRoomReservationsModal
@@ -265,7 +234,7 @@ export default function FrontDeskLanding() {
           const res = cancelAllForRoom(roomId);
           setFeedbackMsg(res.message);
         }}
-        onOpenManualBook={(room) => openManualBook(room)}
+        onOpenManualBook={(room) => navigateToBookPage(room)}
       />
     </div>
   );

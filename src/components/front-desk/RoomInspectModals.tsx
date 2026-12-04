@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { X, BedDouble, CheckCircle2, Layers, Ban, Phone } from "lucide-react";
 import type { FrontDeskReservationItem, FrontDeskRoomItem } from "./frontDeskTypes";
 import modalStyles from "./FrontDeskActionModals.module.css";
@@ -41,7 +42,13 @@ export function RoomDetailsViewModal({
 
   return (
     <div className={modalStyles.backdrop} role="dialog" aria-modal="true" id="room-view-modal-backdrop">
-      <div className={modalStyles.modal} id="room-view-modal">
+      <motion.div
+        className={modalStyles.modal}
+        id="room-view-modal"
+        initial={{ opacity: 0, scale: 0.96, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+      >
         {/* Modal Header */}
         <div className={modalStyles.modalHeader}>
           <div>
@@ -99,7 +106,7 @@ export function RoomDetailsViewModal({
             Manual Book
           </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
