@@ -60,20 +60,16 @@
   font-weight: 700;
 }
 
-/* Clean Slate-Gray Full-Width Date Filter Stage (Lets White Cards & Gold Accents Pop) */
+/* Eye-Catching Full-Width Centered Date Filter Spotlight Card */
 .dateSpotlightSection {
   box-sizing: border-box;
   width: 100%;
-  background-color: #f3f4f6;
-  border: 1px solid var(--border);
+  background: linear-gradient(160deg, var(--bg-card) 0%, var(--primary-gold-light) 100%);
+  border: 1.5px solid var(--primary-gold-border);
   border-radius: var(--radius-lg);
   padding: 1.85rem 2rem;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
   text-align: center;
-}
-
-:global(.dark) .dateSpotlightSection {
-  background-color: #1c2128;
 }
 
 .spotlightHeader {
@@ -500,12 +496,15 @@
   .dateCardsRow {
     grid-template-columns: 1fr 1fr;
   }
+
   .formGrid {
     grid-template-columns: 1fr 1fr;
   }
+
   .spanTwo {
     grid-column: span 2;
   }
+
   .paymentLayout {
     grid-template-columns: 1fr;
   }
@@ -515,12 +514,15 @@
   .dateSpotlightSection {
     padding: 1.25rem;
   }
+
   .dateCardsRow {
     grid-template-columns: 1fr;
   }
+
   .formGrid {
     grid-template-columns: 1fr;
   }
+
   .spanTwo {
     grid-column: span 1;
   }
