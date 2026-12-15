@@ -8,68 +8,36 @@ import {
   CheckCircle2,
   XCircle,
   Search,
-  AlertTriangle,
-  MessageSquare,
-  Check,
-  Hourglass,
   X,
   Settings,
-  RotateCcw,
   Calendar,
   IdCard,
   LogOut,
+  FileText,
+  Download,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
-import {
-  findOrderConflicts,
-  type FrontDeskReservationItem,
-  type ReservationStatus,
-} from "@/components/front-desk/frontDeskTypes";
+import type { ReservationStatus } from "@/components/front-desk/frontDeskTypes";
 import {
   filterReservationHistory,
   type DateFilterMode,
   type SearchFilterMode,
 } from "@/components/front-desk/reservationHistoryFilter";
 import {
-  ConfirmReservationModal,
-  HoldSettingsModal,
-} from "@/components/front-desk/ReservationModals";
+  computeReservationFinancials,
+  downloadFilteredHistoryReportPdf,
+  downloadSingleReservationReportPdf,
+} from "@/lib/frontDeskReportPdf";
+import { HoldSettingsModal } from "@/components/front-desk/ReservationModals";
 import styles from "./page.module.css";
 
 /**
- * Helper to format remaining hold minutes into human-readable timer label and urgency level.
- */
-function formatHoldTimer(minutesRemaining?: number) {
-  if (minutesRemaining === undefined) {
-    return { label: "5h Hold Active", urgency: "calm" as const };
-  }
-  if (minutesRemaining <= 0) {
-    return { label: "Hold Expired · Unlocked", urgency: "expired" as const };
-  }
-  const hours = Math.floor(minutesRemaining / 60);
-  const mins = minutesRemaining % 60;
-  const label = hours > 0 ? `${hours}h ${mins}m left` : `${mins}m left`;
-
-  if (minutesRemaining < 60) return { label, urgency: "urgent" as const };
-  if (minutesRemaining < 120) return { label, urgency: "warning" as const };
-  return { label, urgency: "calm" as const };
-}
-
-/**
- * Front Desk Reservations & Payment Verification Page UI.
- * Synchronized with FrontDeskContext so Confirm, Reject/Cancel, and Restore actions
- * update live suite availability on the Front Desk Landing page.
+ * Front Desk Reservations & Full History List Page.
+ * Displays concise basic reservation records with Date (Check-In / Check-Out) & NIC quick toggles,
+ * filtered PDF report download, and direct links to each reservation's full inner legal report page.
  */
 export default function FrontDeskReservationsPage() {
-  const {
-    orders,
-    settings,
-    confirmOrder,
-    rejectOrder,
-    restoreExpiredOrder,
-    extendOrderHold,
-    updateSettings,
-  } = useFrontDesk();
+  const { orders, settings, updateSettings } = useFrontDesk();
 
   const [statusFilter, setStatusFilter] = useState<"all" | ReservationStatus>("all");
   const [dateMode, setDateMode] = useState<DateFilterMode>("check_in");
@@ -77,10 +45,9 @@ export default function FrontDeskReservationsPage() {
   const [checkOutDate, setCheckOutDate] = useState("");
   const [searchMode, setSearchMode] = useState<SearchFilterMode>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [confirmTarget, setConfirmTarget] = useState<FrontDeskReservationItem | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
-  const [feedbackIsError, setFeedbackIsError] = useState(false);
 
   // Compute full-history counts across all statuses
   const stats = useMemo(() => {
@@ -143,47 +110,32 @@ export default function FrontDeskReservationsPage() {
     setSearchQuery("");
   };
 
-  // Confirm reservation after verification modal & sync availability
-  const handleConfirmBooking = (bookingId: string, releaseCompetingIds: string[]) => {
-    const res = confirmOrder(bookingId, releaseCompetingIds);
-    setConfirmTarget(null);
-    setFeedbackIsError(!res.ok);
-    setFeedbackMsg(res.message);
+  // Build readable scope label for PDF header from current Date toggles
+  const getActiveDateScopeLabel = () => {
+    if (dateMode === "check_in" && checkInDate) return `Check-In ${checkInDate}`;
+    if (dateMode === "check_out" && checkOutDate) return `Check-Out ${checkOutDate}`;
+    if (dateMode === "both") {
+      if (checkInDate && checkOutDate) return `${checkInDate} to ${checkOutDate}`;
+      if (checkInDate) return `Check-In ${checkInDate}`;
+      if (checkOutDate) return `Check-Out ${checkOutDate}`;
+    }
+    return "All Dates";
   };
 
-  // Add +2 hours onto an active pending hold
-  const handleExtendHold = (bookingId: string) => {
-    const res = extendOrderHold(bookingId, 2);
-    setFeedbackIsError(!res.ok);
-    setFeedbackMsg(res.message);
+  // Export currently filtered reservations history to a legal-ready PDF report
+  const handleDownloadFilteredReport = async () => {
+    try {
+      setDownloadingPdf(true);
+      await downloadFilteredHistoryReportPdf(displayedReservations, {
+        statusFilter,
+        dateLabel: getActiveDateScopeLabel(),
+        searchMode,
+        searchQuery,
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
-
-  // Cancel / reject an unconfirmed hold & sync availability back to Available
-  const handleRejectHold = (bookingId: string) => {
-    const res = rejectOrder(bookingId);
-    setFeedbackIsError(!res.ok);
-    setFeedbackMsg(res.message);
-  };
-
-  // Restore a cancelled / expired reservation back into Pending Holds & sync availability
-  const handleRestoreHold = (bookingId: string) => {
-    const res = restoreExpiredOrder(bookingId);
-    setFeedbackIsError(!res.ok);
-    setFeedbackMsg(res.message);
-  };
-
-  // Build WhatsApp contact link for officer to call/message guest
-  const buildGuestWhatsAppHref = (item: FrontDeskReservationItem) => {
-    const cleanNum = item.guest_phone.replace(/[^\d]/g, "");
-    const message = encodeURIComponent(
-      `Hello ${item.guest_name}, this is Creek View Inn Front Desk regarding your reservation (${item.booking_reference}).`
-    );
-    return `https://wa.me/${cleanNum}?text=${message}`;
-  };
-
-  const activeConflicts = confirmTarget
-    ? findOrderConflicts(confirmTarget, orders)
-    : { competingHolds: [], confirmedConflicts: [] };
 
   return (
     <div className={styles.wrapper} id="front-desk-reservations-page">
@@ -231,47 +183,9 @@ export default function FrontDeskReservationsPage() {
         </div>
       </section>
 
-      {/* Queue Policy Reminder Banner */}
-      {stats.pendingCount > 0 && (
-        <div className={styles.queueBanner} id="reservations-policy-banner">
-          <div>
-            <h2 className={styles.queueBannerTitle}>
-              <Clock size={17} color="var(--primary-gold)" />
-              {stats.pendingCount} Pending Hold(s) Awaiting Receipt Verification
-            </h2>
-            <p className={styles.queueBannerText}>
-              Holds stay active for <strong>{settings.hold_duration_hours} hours</strong>. Match the guest&apos;s{" "}
-              <strong>NIC or Phone</strong> remark on the bank transfer PDF/WhatsApp slip before confirming.
-            </p>
-          </div>
-          {statusFilter !== "pending" && (
-            <button
-              type="button"
-              onClick={() => setStatusFilter("pending")}
-              className="btn btn-primary"
-              style={{ padding: "0.45rem 1rem", fontSize: "0.8rem" }}
-            >
-              Show Pending Only
-            </button>
-          )}
-        </div>
-      )}
-
       {/* Action Feedback Banner */}
       {feedbackMsg && (
-        <div
-          className={styles.feedbackBanner}
-          style={
-            feedbackIsError
-              ? {
-                  backgroundColor: "rgba(220, 38, 38, 0.12)",
-                  borderColor: "rgba(220, 38, 38, 0.35)",
-                  color: "#dc2626",
-                }
-              : undefined
-          }
-          role="status"
-        >
+        <div className={styles.feedbackBanner} role="status">
           <span>{feedbackMsg}</span>
           <button
             type="button"
@@ -331,9 +245,29 @@ export default function FrontDeskReservationsPage() {
             </button>
           </div>
 
-          <span className={styles.resultsCountText} id="res-history-count">
-            Showing {displayedReservations.length} of {orders.length} records
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <span className={styles.resultsCountText} id="res-history-count">
+              Showing {displayedReservations.length} of {orders.length} records
+            </span>
+
+            <button
+              type="button"
+              onClick={handleDownloadFilteredReport}
+              disabled={downloadingPdf}
+              className="btn btn-primary"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.4rem",
+                padding: "0.42rem 0.9rem",
+                fontSize: "0.8rem",
+              }}
+              id="res-download-filtered-pdf-btn"
+            >
+              <Download size={14} />
+              {downloadingPdf ? "Generating PDF..." : "Download Report PDF"}
+            </button>
+          </div>
         </div>
 
         {/* Date (Check-In / Check-Out / Both) & Quick NIC Filter Strip */}
@@ -460,17 +394,17 @@ export default function FrontDeskReservationsPage() {
           </div>
         </div>
 
-        {/* Queue Table */}
+        {/* Clean Basic Summary Table (Detailed audit & sub-records inside /front-desk/reservations/[id]) */}
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Ref, Guest & NIC</th>
-                <th>Contact & WhatsApp</th>
-                <th>Planned Check-In / Out</th>
-                <th>Suites & Order Price</th>
-                <th>Hold Timer & Status</th>
-                <th>Officer Actions</th>
+                <th>Ref & Guest</th>
+                <th>Stay Dates</th>
+                <th>Suites & Guests</th>
+                <th>Total & Payment</th>
+                <th>Status</th>
+                <th>Report</th>
               </tr>
             </thead>
             <tbody>
@@ -482,164 +416,78 @@ export default function FrontDeskReservationsPage() {
                 </tr>
               ) : (
                 displayedReservations.map((item) => {
-                  const conflicts = findOrderConflicts(item, orders);
-                  const timerInfo =
-                    item.status === "pending" ? formatHoldTimer(item.hold_minutes_remaining) : null;
-                  const timerClass = timerInfo
-                    ? timerInfo.urgency === "expired"
-                      ? styles.holdExpired
-                      : timerInfo.urgency === "urgent"
-                      ? styles.holdUrgent
-                      : timerInfo.urgency === "warning"
-                      ? styles.holdWarning
-                      : styles.holdCalm
-                    : "";
+                  const financials = computeReservationFinancials(item);
 
                   return (
                     <tr key={item.id} id={`res-row-${item.booking_reference}`}>
-                      {/* Column 1: Ref, Guest, NIC, Conflict Warnings */}
+                      {/* Column 1: Basic Identity (Ref, Name, NIC) */}
                       <td>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "0.28rem" }}>
                           <span className={styles.refBadge}>{item.booking_reference}</span>
                           <strong>{item.guest_name}</strong>
                           <span className={styles.nicBadge}>NIC: {item.guest_nic}</span>
-                          {conflicts.confirmedConflicts.length > 0 && (
-                            <span className={styles.conflictRed}>
-                              <AlertTriangle size={12} /> Double-Booking Conflict!
-                            </span>
-                          )}
-                          {conflicts.competingHolds.length > 0 && conflicts.confirmedConflicts.length === 0 && (
-                            <span className={styles.conflictAmber}>
-                              <AlertTriangle size={12} /> {conflicts.competingHolds.length} Competing Hold(s)
-                            </span>
-                          )}
                         </div>
                       </td>
 
-                      {/* Column 2: Contact & Direct WhatsApp */}
-                      <td>
-                        <div>{item.guest_phone}</div>
-                        <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>{item.guest_email}</div>
-                        <a
-                          href={buildGuestWhatsAppHref(item)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={styles.whatsappBtn}
-                        >
-                          <MessageSquare size={12} /> Contact Guest
-                        </a>
-                      </td>
-
-                      {/* Column 3: Separated Planned Check-In & Out */}
-                      <td>
-                        <div style={{ fontSize: "0.82rem" }}>
-                          <span style={{ color: "var(--text-muted)" }}>Planned Check-In:</span>{" "}
-                          <strong>{item.check_in}</strong>
+                      {/* Column 2: Clean Non-Wrapping Stay Dates */}
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
+                          {item.check_in} → {item.check_out}
                         </div>
-                        <div style={{ fontSize: "0.82rem", marginTop: "0.15rem" }}>
-                          <span style={{ color: "var(--text-muted)" }}>Planned Check-Out:</span>{" "}
-                          <strong>{item.check_out}</strong>
-                        </div>
-                        <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
+                        <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
                           {item.nights} {item.nights === 1 ? "Night" : "Nights"}
                         </div>
                       </td>
 
-                      {/* Column 4: Suites, Order Price & Bank Note */}
+                      {/* Column 3: Suites & Total Guests */}
                       <td>
                         <div><strong>{item.room_labels.join(", ")}</strong></div>
-                        <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                          {item.guests_count} Guests
-                        </div>
-                        <div style={{ fontWeight: 700, color: "var(--primary-gold)", fontSize: "0.95rem", marginTop: "0.2rem" }}>
-                          {item.total_price.toLocaleString()} LKR
-                        </div>
-                        {item.special_requests && (
-                          <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)", marginTop: "0.25rem", maxWidth: "220px" }}>
-                            {item.special_requests}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Column 5: Status & Countdown Timer */}
-                      <td>
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-                          {item.status === "pending" && <span className={styles.statusPending}>Pending</span>}
-                          {item.status === "confirmed" && <span className={styles.statusConfirmed}>Confirmed</span>}
-                          {item.status === "cancelled" && <span className={styles.statusCancelled}>Cancelled</span>}
-                          {item.status === "checked_out" && (
-                            <span className={styles.statusCheckedOut}>Checked Out</span>
-                          )}
-
-                          {timerInfo && (
-                            <span className={timerClass}>
-                              <Clock size={12} /> {timerInfo.label}
-                            </span>
-                          )}
+                        <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.15rem" }}>
+                          {item.guests_count} {item.guests_count === 1 ? "Guest" : "Guests"}
                         </div>
                       </td>
 
-                      {/* Column 6: Officer Action Buttons */}
+                      {/* Column 4: Total Amount & Payment Completion Summary */}
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div style={{ fontWeight: 700, color: "var(--primary-gold)", fontSize: "0.92rem" }}>
+                          {financials.grandTotal.toLocaleString()} LKR
+                        </div>
+                        <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "0.18rem" }}>
+                          {financials.paymentSummaryLabel}
+                        </div>
+                      </td>
+
+                      {/* Column 5: Reservation Status */}
                       <td>
-                        {item.status === "pending" ? (
-                          <div className={styles.actionsRow}>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmTarget(item)}
-                              className={`${styles.iconAction} ${styles.btnConfirm}`}
-                              title="Verify Payment & Confirm"
-                              id={`res-confirm-${item.booking_reference}`}
-                            >
-                              <Check size={14} /> Confirm
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleExtendHold(item.id)}
-                              className={`${styles.iconAction} ${styles.btnExtend}`}
-                              title="Extend Hold (+2h)"
-                              id={`res-extend-${item.booking_reference}`}
-                            >
-                              <Hourglass size={14} /> +2h
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleRejectHold(item.id)}
-                              className={`${styles.iconAction} ${styles.btnReject}`}
-                              title="Cancel & Unlock Room"
-                              id={`res-reject-${item.booking_reference}`}
-                            >
-                              <X size={14} /> Cancel
-                            </button>
-                          </div>
-                        ) : item.status === "confirmed" ? (
-                          <div className={styles.actionsRow}>
-                            <button
-                              type="button"
-                              onClick={() => handleRejectHold(item.id)}
-                              className={`${styles.iconAction} ${styles.btnReject}`}
-                              title="Cancel Reservation & Free Room"
-                              id={`res-cancel-confirmed-${item.booking_reference}`}
-                            >
-                              <X size={14} /> Cancel
-                            </button>
-                          </div>
-                        ) : item.status === "cancelled" ? (
-                          <div className={styles.actionsRow}>
-                            <button
-                              type="button"
-                              onClick={() => handleRestoreHold(item.id)}
-                              className={`${styles.iconAction} ${styles.btnExtend}`}
-                              title="Restore Hold & Reserve Suite"
-                              id={`res-restore-${item.booking_reference}`}
-                            >
-                              <RotateCcw size={14} /> Restore
-                            </button>
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                            Checked Out
-                          </span>
+                        {item.status === "pending" && <span className={styles.statusPending}>Pending</span>}
+                        {item.status === "confirmed" && <span className={styles.statusConfirmed}>Confirmed</span>}
+                        {item.status === "cancelled" && <span className={styles.statusCancelled}>Cancelled</span>}
+                        {item.status === "checked_out" && (
+                          <span className={styles.statusCheckedOut}>Checked Out</span>
                         )}
+                      </td>
+
+                      {/* Column 6: Open Full Report Page or Direct Single PDF */}
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div className={styles.actionsRow}>
+                          <Link
+                            href={`/front-desk/reservations/${item.id}`}
+                            className={`${styles.iconAction} ${styles.btnExtend}`}
+                            style={{ textDecoration: "none" }}
+                            id={`res-full-report-${item.booking_reference}`}
+                          >
+                            <FileText size={13} /> Full Report
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => downloadSingleReservationReportPdf(item)}
+                            className={styles.iconAction}
+                            title={`Download ${item.guest_name} Report PDF`}
+                            id={`res-download-single-pdf-${item.booking_reference}`}
+                          >
+                            <Download size={13} /> PDF
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -650,22 +498,13 @@ export default function FrontDeskReservationsPage() {
         </div>
       </section>
 
-      {/* Modals for Payment Confirmation & Dynamic Settings */}
-      <ConfirmReservationModal
-        targetBooking={confirmTarget}
-        competingHolds={activeConflicts.competingHolds}
-        confirmedConflicts={activeConflicts.confirmedConflicts}
-        onClose={() => setConfirmTarget(null)}
-        onConfirm={handleConfirmBooking}
-      />
-
+      {/* Hold & WhatsApp Settings Modal */}
       <HoldSettingsModal
         isOpen={settingsModalOpen}
         settings={settings}
         onClose={() => setSettingsModalOpen(false)}
         onSave={(updated) => {
           updateSettings(updated);
-          setFeedbackIsError(false);
           setFeedbackMsg(
             `Preview settings saved: WhatsApp ${updated.whatsapp_number}, Hold window ${updated.hold_duration_hours}h.`
           );
