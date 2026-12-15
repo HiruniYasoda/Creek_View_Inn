@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -15,6 +15,9 @@ import {
   X,
   Settings,
   RotateCcw,
+  Calendar,
+  IdCard,
+  LogOut,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import {
@@ -22,6 +25,11 @@ import {
   type FrontDeskReservationItem,
   type ReservationStatus,
 } from "@/components/front-desk/frontDeskTypes";
+import {
+  filterReservationHistory,
+  type DateFilterMode,
+  type SearchFilterMode,
+} from "@/components/front-desk/reservationHistoryFilter";
 import {
   ConfirmReservationModal,
   HoldSettingsModal,
@@ -64,43 +72,50 @@ export default function FrontDeskReservationsPage() {
   } = useFrontDesk();
 
   const [statusFilter, setStatusFilter] = useState<"all" | ReservationStatus>("all");
+  const [dateMode, setDateMode] = useState<DateFilterMode>("check_in");
+  const [checkInDate, setCheckInDate] = useState("");
+  const [checkOutDate, setCheckOutDate] = useState("");
+  const [searchMode, setSearchMode] = useState<SearchFilterMode>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [todayStr, setTodayStr] = useState("");
   const [confirmTarget, setConfirmTarget] = useState<FrontDeskReservationItem | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [feedbackIsError, setFeedbackIsError] = useState(false);
 
-  // Compute summary stats for header cards
+  // Capture today's ISO date cleanly on client mount for quick Today toggle
+  useEffect(() => {
+    setTodayStr(new Date().toISOString().split("T")[0]);
+  }, []);
+
+  // Compute full-history counts across all statuses
   const stats = useMemo(() => {
     const pending = orders.filter((r) => r.status === "pending");
     const confirmed = orders.filter((r) => r.status === "confirmed");
     const cancelled = orders.filter((r) => r.status === "cancelled");
-    const conflictingPending = pending.filter(
-      (r) => findOrderConflicts(r, orders).competingHolds.length > 0
-    );
+    const checkedOut = orders.filter((r) => r.status === "checked_out");
     return {
       total: orders.length,
       pendingCount: pending.length,
       confirmedCount: confirmed.length,
       cancelledCount: cancelled.length,
-      conflictCount: conflictingPending.length,
+      checkedOutCount: checkedOut.length,
     };
   }, [orders]);
 
-  // Filter reservations by active tab and search query (Ref, Guest Name, NIC, Phone)
-  const displayedReservations = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return orders.filter((item) => {
-      if (statusFilter !== "all" && item.status !== statusFilter) return false;
-      if (!query) return true;
-      return (
-        item.booking_reference.toLowerCase().includes(query) ||
-        item.guest_name.toLowerCase().includes(query) ||
-        item.guest_nic.toLowerCase().includes(query) ||
-        item.guest_phone.toLowerCase().includes(query)
-      );
-    });
-  }, [orders, statusFilter, searchQuery]);
+  // Filter full reservation history by status tab, date toggle selection, and NIC/general query
+  const displayedReservations = useMemo(
+    () =>
+      filterReservationHistory(orders, {
+        statusFilter,
+        dateMode,
+        checkInDate,
+        checkOutDate,
+        searchMode,
+        searchQuery,
+      }),
+    [orders, statusFilter, dateMode, checkInDate, checkOutDate, searchMode, searchQuery]
+  );
 
   // Confirm reservation after verification modal & sync availability
   const handleConfirmBooking = (bookingId: string, releaseCompetingIds: string[]) => {
@@ -152,9 +167,9 @@ export default function FrontDeskReservationsPage() {
           <Link href="/front-desk" className={styles.backLink} id="back-to-landing-link">
             <ArrowLeft size={15} /> Back to Front Desk Landing
           </Link>
-          <h1 className={styles.pageTitle}>Reservations & Payment Verification</h1>
+          <h1 className={styles.pageTitle}>Reservations & Full History</h1>
           <p className={styles.pageSubtitle}>
-            Verify NIC/Phone bank references, monitor hold timers, resolve overlapping requests, and confirm stays.
+            Complete history of all confirmed stays, pending holds, cancelled/expired requests, and check-outs.
           </p>
         </div>
 
@@ -170,23 +185,23 @@ export default function FrontDeskReservationsPage() {
         </button>
       </div>
 
-      {/* Live Queue Stats Cards */}
-      <section className={styles.statsGrid} aria-label="Reservation queue counts">
+      {/* Live Full-History Stats Cards */}
+      <section className={styles.statsGrid} aria-label="Reservation history summary counts">
         <div className={styles.statCard}>
-          <div className={styles.statLabel}>Total Requests</div>
+          <div className={styles.statLabel}>Total History</div>
           <div className={styles.statValue}>{stats.total}</div>
+        </div>
+        <div className={styles.statCard}>
+          <div className={styles.statLabel}>Confirmed</div>
+          <div className={styles.statValue} style={{ color: "#16a34a" }}>{stats.confirmedCount}</div>
         </div>
         <div className={styles.statCard}>
           <div className={styles.statLabel}>Pending Holds</div>
           <div className={styles.statValue} style={{ color: "#d97706" }}>{stats.pendingCount}</div>
         </div>
         <div className={styles.statCard}>
-          <div className={styles.statLabel}>Confirmed Stays</div>
-          <div className={styles.statValue} style={{ color: "#16a34a" }}>{stats.confirmedCount}</div>
-        </div>
-        <div className={styles.statCard}>
-          <div className={styles.statLabel}>Competing Hold Alerts</div>
-          <div className={styles.statValue} style={{ color: "#dc2626" }}>{stats.conflictCount}</div>
+          <div className={styles.statLabel}>Cancelled / Expired</div>
+          <div className={styles.statValue} style={{ color: "#dc2626" }}>{stats.cancelledCount}</div>
         </div>
       </section>
 
@@ -245,7 +260,7 @@ export default function FrontDeskReservationsPage() {
 
       {/* Main Reservations Card */}
       <section className={styles.card} aria-label="Reservations table">
-        {/* Status Tabs & Search Input */}
+        {/* Status History Tabs & Summary Count */}
         <div className={styles.toolbar}>
           <div className={styles.filterTabs}>
             <button
@@ -254,15 +269,7 @@ export default function FrontDeskReservationsPage() {
               className={`${styles.tabBtn} ${statusFilter === "all" ? styles.tabBtnActive : ""}`}
               id="res-tab-all"
             >
-              All ({orders.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("pending")}
-              className={`${styles.tabBtn} ${statusFilter === "pending" ? styles.tabBtnActive : ""}`}
-              id="res-tab-pending"
-            >
-              <Clock size={13} /> Pending Holds ({stats.pendingCount})
+              All History ({orders.length})
             </button>
             <button
               type="button"
@@ -274,25 +281,33 @@ export default function FrontDeskReservationsPage() {
             </button>
             <button
               type="button"
+              onClick={() => setStatusFilter("pending")}
+              className={`${styles.tabBtn} ${statusFilter === "pending" ? styles.tabBtnActive : ""}`}
+              id="res-tab-pending"
+            >
+              <Clock size={13} /> Pending Holds ({stats.pendingCount})
+            </button>
+            <button
+              type="button"
               onClick={() => setStatusFilter("cancelled")}
               className={`${styles.tabBtn} ${statusFilter === "cancelled" ? styles.tabBtnActive : ""}`}
               id="res-tab-cancelled"
             >
               <XCircle size={13} /> Cancelled ({stats.cancelledCount})
             </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("checked_out")}
+              className={`${styles.tabBtn} ${statusFilter === "checked_out" ? styles.tabBtnActive : ""}`}
+              id="res-tab-checked-out"
+            >
+              <LogOut size={13} /> Checked Out ({stats.checkedOutCount})
+            </button>
           </div>
 
-          <div className={styles.searchWrap}>
-            <Search size={15} className={styles.searchIcon} />
-            <input
-              type="text"
-              placeholder="Search ref, guest, NIC, or phone..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className={styles.searchInput}
-              id="res-search-input"
-            />
-          </div>
+          <span className={styles.resultsCountText} id="res-history-count">
+            Showing {displayedReservations.length} of {orders.length} records
+          </span>
         </div>
 
         {/* Queue Table */}
@@ -402,7 +417,9 @@ export default function FrontDeskReservationsPage() {
                           {item.status === "pending" && <span className={styles.statusPending}>Pending</span>}
                           {item.status === "confirmed" && <span className={styles.statusConfirmed}>Confirmed</span>}
                           {item.status === "cancelled" && <span className={styles.statusCancelled}>Cancelled</span>}
-                          {item.status === "checked_out" && <span className={styles.statusCancelled}>Checked Out</span>}
+                          {item.status === "checked_out" && (
+                            <span className={styles.statusCheckedOut}>Checked Out</span>
+                          )}
 
                           {timerInfo && (
                             <span className={timerClass}>
