@@ -21,20 +21,18 @@ import type { ReservationStatus } from "@/components/front-desk/frontDeskTypes";
 import {
   filterReservationHistory,
   type DateFilterMode,
-  type SearchFilterMode,
 } from "@/components/front-desk/reservationHistoryFilter";
 import {
   computeReservationFinancials,
   downloadFilteredHistoryReportPdf,
-  downloadSingleReservationReportPdf,
 } from "@/lib/frontDeskReportPdf";
 import { HoldSettingsModal } from "@/components/front-desk/ReservationModals";
 import styles from "./page.module.css";
 
 /**
  * Front Desk Reservations & Full History List Page.
- * Displays concise basic reservation records with Date (Check-In / Check-Out) & NIC quick toggles,
- * filtered PDF report download, and direct links to each reservation's full inner legal report page.
+ * Displays concise basic reservation records with Date (Check-In / Check-Out / From-To)
+ * & NIC filtering, Export Findings PDF button, and links to each booking's Full Report page.
  */
 export default function FrontDeskReservationsPage() {
   const { orders, settings, updateSettings } = useFrontDesk();
@@ -43,8 +41,7 @@ export default function FrontDeskReservationsPage() {
   const [dateMode, setDateMode] = useState<DateFilterMode>("check_in");
   const [checkInDate, setCheckInDate] = useState("");
   const [checkOutDate, setCheckOutDate] = useState("");
-  const [searchMode, setSearchMode] = useState<SearchFilterMode>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [nicQuery, setNicQuery] = useState("");
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
@@ -64,7 +61,7 @@ export default function FrontDeskReservationsPage() {
     };
   }, [orders]);
 
-  // Filter full reservation history by status tab, date toggle selection, and NIC/general query
+  // Filter full reservation history by status tab, date toggle selection, and NIC query
   const displayedReservations = useMemo(
     () =>
       filterReservationHistory(orders, {
@@ -72,10 +69,9 @@ export default function FrontDeskReservationsPage() {
         dateMode,
         checkInDate,
         checkOutDate,
-        searchMode,
-        searchQuery,
+        nicQuery,
       }),
-    [orders, statusFilter, dateMode, checkInDate, checkOutDate, searchMode, searchQuery]
+    [orders, statusFilter, dateMode, checkInDate, checkOutDate, nicQuery]
   );
 
   // Quick Today toggle computed lazily inside user interaction / non-empty checks
@@ -100,14 +96,14 @@ export default function FrontDeskReservationsPage() {
     (dateMode === "both" && Boolean(checkInDate || checkOutDate));
 
   const hasActiveFilters = Boolean(
-    statusFilter !== "all" || hasDateFilterActive || searchQuery.trim()
+    statusFilter !== "all" || hasDateFilterActive || nicQuery.trim()
   );
 
   const handleResetFilters = () => {
     setStatusFilter("all");
     setCheckInDate("");
     setCheckOutDate("");
-    setSearchQuery("");
+    setNicQuery("");
   };
 
   // Build readable scope label for PDF header from current Date toggles
@@ -115,22 +111,21 @@ export default function FrontDeskReservationsPage() {
     if (dateMode === "check_in" && checkInDate) return `Check-In ${checkInDate}`;
     if (dateMode === "check_out" && checkOutDate) return `Check-Out ${checkOutDate}`;
     if (dateMode === "both") {
-      if (checkInDate && checkOutDate) return `${checkInDate} to ${checkOutDate}`;
-      if (checkInDate) return `Check-In ${checkInDate}`;
-      if (checkOutDate) return `Check-Out ${checkOutDate}`;
+      if (checkInDate && checkOutDate) return `From ${checkInDate} to ${checkOutDate}`;
+      if (checkInDate) return `From ${checkInDate}`;
+      if (checkOutDate) return `To ${checkOutDate}`;
     }
     return "All Dates";
   };
 
-  // Export currently filtered reservations history to a legal-ready PDF report
+  // Export currently filtered findings to Resort Suite Booking History Report PDF
   const handleDownloadFilteredReport = async () => {
     try {
       setDownloadingPdf(true);
       await downloadFilteredHistoryReportPdf(displayedReservations, {
         statusFilter,
         dateLabel: getActiveDateScopeLabel(),
-        searchMode,
-        searchQuery,
+        nicQuery,
       });
     } finally {
       setDownloadingPdf(false);
@@ -265,12 +260,12 @@ export default function FrontDeskReservationsPage() {
               id="res-download-filtered-pdf-btn"
             >
               <Download size={14} />
-              {downloadingPdf ? "Generating PDF..." : "Download Report PDF"}
+              {downloadingPdf ? "Exporting..." : "Export Findings"}
             </button>
           </div>
         </div>
 
-        {/* Date (Check-In / Check-Out / Both) & Quick NIC Filter Strip */}
+        {/* Date (Check-In / Check-Out / Both From-To) & NIC Filter Strip */}
         <div className={styles.historyFilterStrip} aria-label="History date and NIC filters">
           {/* Date Mode Quick Toggle & Pickers */}
           <div className={styles.filterGroup}>
@@ -301,32 +296,46 @@ export default function FrontDeskReservationsPage() {
                 className={`${styles.togglePill} ${dateMode === "both" ? styles.togglePillActive : ""}`}
                 id="res-date-toggle-both"
               >
-                Both
+                From &amp; To
               </button>
             </div>
 
             {(dateMode === "check_in" || dateMode === "both") && (
-              <input
-                type="date"
-                aria-label="Filter by Check-In Date"
-                title="Check-In Date"
-                value={checkInDate}
-                onChange={(e) => setCheckInDate(e.target.value)}
-                className={styles.dateInput}
-                id="res-filter-checkin-date"
-              />
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                {dateMode === "both" && (
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--text-muted)" }}>
+                    From
+                  </span>
+                )}
+                <input
+                  type="date"
+                  aria-label="Filter by Check-In Date"
+                  title="From / Check-In Date"
+                  value={checkInDate}
+                  onChange={(e) => setCheckInDate(e.target.value)}
+                  className={styles.dateInput}
+                  id="res-filter-checkin-date"
+                />
+              </div>
             )}
 
             {(dateMode === "check_out" || dateMode === "both") && (
-              <input
-                type="date"
-                aria-label="Filter by Check-Out Date"
-                title="Check-Out Date"
-                value={checkOutDate}
-                onChange={(e) => setCheckOutDate(e.target.value)}
-                className={styles.dateInput}
-                id="res-filter-checkout-date"
-              />
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                {dateMode === "both" && (
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--text-muted)" }}>
+                    To
+                  </span>
+                )}
+                <input
+                  type="date"
+                  aria-label="Filter by Check-Out Date"
+                  title="To / Check-Out Date"
+                  value={checkOutDate}
+                  onChange={(e) => setCheckOutDate(e.target.value)}
+                  className={styles.dateInput}
+                  id="res-filter-checkout-date"
+                />
+              </div>
             )}
 
             <button
@@ -340,42 +349,19 @@ export default function FrontDeskReservationsPage() {
             </button>
           </div>
 
-          {/* Quick NIC Toggle & Search Input */}
+          {/* NIC-Only Filter Input */}
           <div className={styles.filterGroup}>
             <span className={styles.filterGroupLabel}>
-              <IdCard size={13} color="var(--primary-gold)" /> Lookup
+              <IdCard size={13} color="var(--primary-gold)" /> NIC
             </span>
-
-            <div className={styles.toggleSegmented} role="group" aria-label="NIC quick filter toggle">
-              <button
-                type="button"
-                onClick={() => setSearchMode("all")}
-                className={`${styles.togglePill} ${searchMode === "all" ? styles.togglePillActive : ""}`}
-                id="res-search-toggle-all"
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchMode("nic")}
-                className={`${styles.togglePill} ${searchMode === "nic" ? styles.togglePillActive : ""}`}
-                id="res-search-toggle-nic"
-              >
-                NIC Only
-              </button>
-            </div>
 
             <div className={styles.searchWrap}>
               <Search size={15} className={styles.searchIcon} />
               <input
                 type="text"
-                placeholder={
-                  searchMode === "nic"
-                    ? "Enter guest NIC / Passport..."
-                    : "Search ref, guest, NIC, phone..."
-                }
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter by NIC / Passport..."
+                value={nicQuery}
+                onChange={(e) => setNicQuery(e.target.value)}
                 className={styles.searchInput}
                 id="res-search-input"
               />
@@ -429,10 +415,10 @@ export default function FrontDeskReservationsPage() {
                         </div>
                       </td>
 
-                      {/* Column 2: Clean Non-Wrapping Stay Dates */}
+                      {/* Column 2: Clean From-to-To Stay Dates & Duration */}
                       <td style={{ whiteSpace: "nowrap" }}>
                         <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
-                          {item.check_in} → {item.check_out}
+                          From {item.check_in} to {item.check_out}
                         </div>
                         <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
                           {item.nights} {item.nights === 1 ? "Night" : "Nights"}
@@ -467,27 +453,16 @@ export default function FrontDeskReservationsPage() {
                         )}
                       </td>
 
-                      {/* Column 6: Open Full Report Page or Direct Single PDF */}
+                      {/* Column 6: Open Full Report Page */}
                       <td style={{ whiteSpace: "nowrap" }}>
-                        <div className={styles.actionsRow}>
-                          <Link
-                            href={`/front-desk/reservations/${item.id}`}
-                            className={`${styles.iconAction} ${styles.btnExtend}`}
-                            style={{ textDecoration: "none" }}
-                            id={`res-full-report-${item.booking_reference}`}
-                          >
-                            <FileText size={13} /> Full Report
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => downloadSingleReservationReportPdf(item)}
-                            className={styles.iconAction}
-                            title={`Download ${item.guest_name} Report PDF`}
-                            id={`res-download-single-pdf-${item.booking_reference}`}
-                          >
-                            <Download size={13} /> PDF
-                          </button>
-                        </div>
+                        <Link
+                          href={`/front-desk/reservations/${item.id}`}
+                          className={`${styles.iconAction} ${styles.btnExtend}`}
+                          style={{ textDecoration: "none" }}
+                          id={`res-full-report-${item.booking_reference}`}
+                        >
+                          <FileText size={13} /> View Full Report
+                        </Link>
                       </td>
                     </tr>
                   );
