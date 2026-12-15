@@ -197,7 +197,7 @@ export default function ReservationFullReportPage() {
             id="report-download-single-pdf-btn"
           >
             <Download size={16} />
-            {downloadingPdf ? "Generating PDF..." : `Download ${order.guest_name} Report (PDF)`}
+            {downloadingPdf ? "Generating PDF..." : "Download Report (PDF)"}
           </button>
         </div>
       </div>
@@ -253,16 +253,16 @@ export default function ReservationFullReportPage() {
           </div>
         </header>
 
-        {/* Report Title Banner (`[Name] Report`) */}
+        {/* Report Title Banner (`Resort Suite Booking History Report` + Ref Number) */}
         <div className={styles.reportHeadingBlock}>
           <div>
-            <h2 className={styles.reportTitle}>{order.guest_name} Report</h2>
+            <h2 className={styles.reportTitle}>Resort Suite Booking History Report</h2>
             <p className={styles.reportSubtitle}>
-              Complete stay occupancy, payment completions, dining orders, and transport reservations
+              Ref: <strong>{order.booking_reference}</strong> &nbsp;|&nbsp; Guest: {order.guest_name} ({order.guest_nic})
             </p>
           </div>
           <div className={styles.badgeGroup}>
-            <span className={styles.refBadge}>{order.booking_reference}</span>
+            <span className={styles.refBadge}>Ref: {order.booking_reference}</span>
             <span className={`${styles.statusBadge} ${statusBadgeClass}`}>
               {order.status.replace("_", " ")}
             </span>
@@ -495,7 +495,7 @@ export default function ReservationFullReportPage() {
                       <td>{veh.vehicle_number}</td>
                       <td>{veh.rental_type} · {veh.duration_label}</td>
                       <td>{veh.with_driver ? "With Driver" : "Self-Drive"}</td>
-                      <td>{veh.pickup_at} → {veh.return_at}</td>
+                      <td>From {veh.pickup_at} to {veh.return_at}</td>
                       <td><strong>{veh.status}</strong></td>
                       <td><strong>{veh.total_cost.toLocaleString()} LKR</strong></td>
                     </tr>
