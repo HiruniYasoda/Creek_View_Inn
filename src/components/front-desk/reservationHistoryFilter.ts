@@ -4,27 +4,25 @@ import type {
 } from "./frontDeskTypes";
 
 export type DateFilterMode = "check_in" | "check_out" | "both";
-export type SearchFilterMode = "all" | "nic";
 
 export interface ReservationHistoryFilterCriteria {
   statusFilter: "all" | ReservationStatus;
   dateMode: DateFilterMode;
   checkInDate: string;
   checkOutDate: string;
-  searchMode: SearchFilterMode;
-  searchQuery: string;
+  nicQuery: string;
 }
 
 /**
  * Filters and sorts reservation history across Confirmed, Pending Holds,
  * Cancelled / Expired, and Checked-Out records using date-mode toggles
- * (Check-In, Check-Out, or Both) and optional strict NIC lookup.
+ * (Check-In, Check-Out, or Both) and strict NIC / Passport filtering.
  */
 export function filterReservationHistory(
   orders: FrontDeskReservationItem[],
   criteria: ReservationHistoryFilterCriteria
 ): FrontDeskReservationItem[] {
-  const query = criteria.searchQuery.trim().toLowerCase();
+  const query = criteria.nicQuery.trim().toLowerCase();
 
   const filtered = orders.filter((item) => {
     if (criteria.statusFilter !== "all" && item.status !== criteria.statusFilter) {
@@ -50,18 +48,7 @@ export function filterReservationHistory(
 
     if (!query) return true;
 
-    // Quick NIC toggle restricts text matching strictly to NIC / Passport numbers
-    if (criteria.searchMode === "nic") {
-      return item.guest_nic.toLowerCase().includes(query);
-    }
-
-    return (
-      item.booking_reference.toLowerCase().includes(query) ||
-      item.guest_name.toLowerCase().includes(query) ||
-      item.guest_nic.toLowerCase().includes(query) ||
-      item.guest_phone.toLowerCase().includes(query) ||
-      item.room_labels.some((room) => room.toLowerCase().includes(query))
-    );
+    return item.guest_nic.toLowerCase().includes(query);
   });
 
   // Order history with latest check-in dates first so recent and upcoming stays stay visible
