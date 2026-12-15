@@ -137,9 +137,128 @@
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  padding-bottom: 1.15rem;
-  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
   border-bottom: 1px solid var(--border);
+}
+
+/* Quick Date (Check-In / Check-Out) & NIC Filter Strip */
+.historyFilterStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.25rem;
+  padding: 0.95rem 1.1rem;
+  margin-top: 1rem;
+  margin-bottom: 1.2rem;
+  background-color: #f3f4f6;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+:global(.dark) .historyFilterStrip {
+  background-color: #1c2128;
+}
+
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.filterGroupLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.toggleSegmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem;
+  border-radius: var(--radius-full);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  gap: 0.2rem;
+}
+
+.togglePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.72rem;
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.togglePill:hover {
+  color: var(--primary-gold);
+}
+
+.togglePillActive {
+  background-color: var(--primary-gold);
+  color: #ffffff !important;
+}
+
+.dateInput {
+  box-sizing: border-box;
+  padding: 0.38rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  outline: none;
+  transition: var(--transition);
+}
+
+.dateInput:focus {
+  border-color: var(--primary-gold);
+}
+
+.quickActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.36rem 0.72rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.quickActionBtn:hover {
+  border-color: var(--primary-gold);
+  color: var(--primary-gold);
+}
+
+.quickActionBtnActive {
+  border-color: var(--primary-gold);
+  background-color: var(--primary-gold-light);
+  color: var(--primary-gold);
+}
+
+.resultsCountText {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .filterTabs {
@@ -188,14 +307,16 @@
 }
 
 .searchInput {
-  padding: 0.5rem 0.85rem 0.5rem 2.2rem;
+  box-sizing: border-box;
+  padding: 0.42rem 0.85rem 0.42rem 2.15rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background-color: var(--bg-primary);
+  background-color: var(--bg-card);
   color: var(--text-primary);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   min-width: 240px;
   outline: none;
+  transition: var(--transition);
 }
 
 .searchInput:focus {
@@ -306,7 +427,8 @@
 
 .statusPending,
 .statusConfirmed,
-.statusCancelled {
+.statusCancelled,
+.statusCheckedOut {
   display: inline-block;
   width: fit-content;
   padding: 0.22rem 0.6rem;
@@ -330,8 +452,13 @@
 }
 
 .statusCancelled {
+  background-color: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+}
+
+.statusCheckedOut {
   background-color: rgba(100, 116, 139, 0.16);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* Hold Countdown Timer Badges */
