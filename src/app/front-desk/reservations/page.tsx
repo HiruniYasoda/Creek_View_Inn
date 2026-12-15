@@ -117,6 +117,37 @@ export default function FrontDeskReservationsPage() {
     [orders, statusFilter, dateMode, checkInDate, checkOutDate, searchMode, searchQuery]
   );
 
+  // Quick Today toggle matching whichever date field toggle is active
+  const isTodaySelected =
+    (dateMode === "check_in" && Boolean(todayStr && checkInDate === todayStr)) ||
+    (dateMode === "check_out" && Boolean(todayStr && checkOutDate === todayStr)) ||
+    (dateMode === "both" && Boolean(todayStr && checkInDate === todayStr && !checkOutDate));
+
+  const handleToggleToday = () => {
+    if (!todayStr) return;
+    if (dateMode === "check_out") {
+      setCheckOutDate((prev) => (prev === todayStr ? "" : todayStr));
+    } else {
+      setCheckInDate((prev) => (prev === todayStr ? "" : todayStr));
+    }
+  };
+
+  const hasDateFilterActive =
+    (dateMode === "check_in" && Boolean(checkInDate)) ||
+    (dateMode === "check_out" && Boolean(checkOutDate)) ||
+    (dateMode === "both" && Boolean(checkInDate || checkOutDate));
+
+  const hasActiveFilters = Boolean(
+    statusFilter !== "all" || hasDateFilterActive || searchQuery.trim()
+  );
+
+  const handleResetFilters = () => {
+    setStatusFilter("all");
+    setCheckInDate("");
+    setCheckOutDate("");
+    setSearchQuery("");
+  };
+
   // Confirm reservation after verification modal & sync availability
   const handleConfirmBooking = (bookingId: string, releaseCompetingIds: string[]) => {
     const res = confirmOrder(bookingId, releaseCompetingIds);
@@ -308,6 +339,130 @@ export default function FrontDeskReservationsPage() {
           <span className={styles.resultsCountText} id="res-history-count">
             Showing {displayedReservations.length} of {orders.length} records
           </span>
+        </div>
+
+        {/* Date (Check-In / Check-Out / Both) & Quick NIC Filter Strip */}
+        <div className={styles.historyFilterStrip} aria-label="History date and NIC filters">
+          {/* Date Mode Quick Toggle & Pickers */}
+          <div className={styles.filterGroup}>
+            <span className={styles.filterGroupLabel}>
+              <Calendar size={13} color="var(--primary-gold)" /> Date
+            </span>
+
+            <div className={styles.toggleSegmented} role="group" aria-label="Date filter field toggle">
+              <button
+                type="button"
+                onClick={() => setDateMode("check_in")}
+                className={`${styles.togglePill} ${dateMode === "check_in" ? styles.togglePillActive : ""}`}
+                id="res-date-toggle-checkin"
+              >
+                Check-In
+              </button>
+              <button
+                type="button"
+                onClick={() => setDateMode("check_out")}
+                className={`${styles.togglePill} ${dateMode === "check_out" ? styles.togglePillActive : ""}`}
+                id="res-date-toggle-checkout"
+              >
+                Check-Out
+              </button>
+              <button
+                type="button"
+                onClick={() => setDateMode("both")}
+                className={`${styles.togglePill} ${dateMode === "both" ? styles.togglePillActive : ""}`}
+                id="res-date-toggle-both"
+              >
+                Both
+              </button>
+            </div>
+
+            {(dateMode === "check_in" || dateMode === "both") && (
+              <input
+                type="date"
+                aria-label="Filter by Check-In Date"
+                title="Check-In Date"
+                value={checkInDate}
+                onChange={(e) => setCheckInDate(e.target.value)}
+                className={styles.dateInput}
+                id="res-filter-checkin-date"
+              />
+            )}
+
+            {(dateMode === "check_out" || dateMode === "both") && (
+              <input
+                type="date"
+                aria-label="Filter by Check-Out Date"
+                title="Check-Out Date"
+                value={checkOutDate}
+                onChange={(e) => setCheckOutDate(e.target.value)}
+                className={styles.dateInput}
+                id="res-filter-checkout-date"
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={handleToggleToday}
+              className={`${styles.quickActionBtn} ${isTodaySelected ? styles.quickActionBtnActive : ""}`}
+              title={`Toggle Today (${dateMode === "check_out" ? "Check-Out" : "Check-In"})`}
+              id="res-date-today-toggle"
+            >
+              Today
+            </button>
+          </div>
+
+          {/* Quick NIC Toggle & Search Input */}
+          <div className={styles.filterGroup}>
+            <span className={styles.filterGroupLabel}>
+              <IdCard size={13} color="var(--primary-gold)" /> Lookup
+            </span>
+
+            <div className={styles.toggleSegmented} role="group" aria-label="NIC quick filter toggle">
+              <button
+                type="button"
+                onClick={() => setSearchMode("all")}
+                className={`${styles.togglePill} ${searchMode === "all" ? styles.togglePillActive : ""}`}
+                id="res-search-toggle-all"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchMode("nic")}
+                className={`${styles.togglePill} ${searchMode === "nic" ? styles.togglePillActive : ""}`}
+                id="res-search-toggle-nic"
+              >
+                NIC Only
+              </button>
+            </div>
+
+            <div className={styles.searchWrap}>
+              <Search size={15} className={styles.searchIcon} />
+              <input
+                type="text"
+                placeholder={
+                  searchMode === "nic"
+                    ? "Enter guest NIC / Passport..."
+                    : "Search ref, guest, NIC, phone..."
+                }
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={styles.searchInput}
+                id="res-search-input"
+              />
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className={styles.quickActionBtn}
+                id="res-clear-filters-btn"
+              >
+                <X size={12} /> Clear
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Queue Table */}
