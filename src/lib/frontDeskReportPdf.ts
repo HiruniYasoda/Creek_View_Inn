@@ -25,8 +25,7 @@ export interface ReservationFinancialSummary {
 export interface HistoryReportFilterMeta {
   statusFilter: "all" | ReservationStatus;
   dateLabel: string;
-  searchMode: "all" | "nic";
-  searchQuery: string;
+  nicQuery: string;
 }
 
 /**
@@ -255,8 +254,8 @@ export async function downloadSingleReservationReportPdf(
 
   let cursorY = drawOfficialLetterhead(
     doc,
-    `${order.guest_name} Report`,
-    `Full Guest Stay, Payment & Service Legal Report  |  Booking Ref: ${order.booking_reference}  |  Status: ${order.status.toUpperCase()}`
+    "Resort Suite Booking History Report",
+    `Booking Ref: ${order.booking_reference}  |  Guest: ${order.guest_name} (${order.guest_nic})  |  Status: ${order.status.toUpperCase()}`
   );
 
   // 1. Guest & Occupancy Details
@@ -366,7 +365,7 @@ export async function downloadSingleReservationReportPdf(
           v.vehicle_number,
           `${v.rental_type} (${v.duration_label})`,
           v.with_driver ? "With Driver" : "Self-Drive",
-          `${v.pickup_at} -> ${v.return_at}`,
+          `From ${v.pickup_at} to ${v.return_at}`,
           v.status,
           `${v.total_cost.toLocaleString()} LKR`,
         ])
@@ -402,12 +401,11 @@ export async function downloadSingleReservationReportPdf(
   drawSignatureBlock(doc, cursorY, order.booking_reference);
   attachPageFooters(doc);
 
-  const safeSlug = order.guest_name.replace(/[^a-zA-Z0-9_-]+/g, "-");
-  doc.save(`${safeSlug}-Report-${order.booking_reference}.pdf`);
+  doc.save(`Resort-Suite-Booking-History-Report-${order.booking_reference}.pdf`);
 }
 
 /**
- * Generates and downloads a filtered Reservations History Report PDF (by Date Period, NIC, or Status).
+ * Generates and downloads filtered findings from Reservations History (by Date Period, NIC, or Status).
  */
 export async function downloadFilteredHistoryReportPdf(
   filteredOrders: FrontDeskReservationItem[],
@@ -421,22 +419,23 @@ export async function downloadFilteredHistoryReportPdf(
 
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
-  // Derive clear dynamic `[Name] Report` heading matching active NIC/Guest or Date filter
-  let reportTitle = "Reservations Full History Report";
-  if (filterMeta.searchQuery.trim()) {
-    const trimmed = filterMeta.searchQuery.trim();
-    const matchedSingleGuest =
-      filteredOrders.length > 0 &&
-      filteredOrders.every((o) => o.guest_nic === filteredOrders[0].guest_nic);
-    reportTitle = matchedSingleGuest
-      ? `${filteredOrders[0].guest_name} (${filteredOrders[0].guest_nic}) History Report`
-      : `${filterMeta.searchMode === "nic" ? `NIC ${trimmed}` : trimmed} Reservations Report`;
-  } else if (filterMeta.statusFilter !== "all") {
-    const statusLabel = filterMeta.statusFilter.replace("_", " ").toUpperCase();
-    reportTitle = `${statusLabel} Reservations History Report`;
-  }
+  const trimmedNic = filterMeta.nicQuery.trim();
+  const refTag = trimmedNic
+    ? `NIC-${trimmedNic.toUpperCase()}`
+    : filteredOrders.length === 1
+    ? filteredOrders[0].booking_reference
+    : "HIST-FINDINGS";
 
-  const subHeading = `Filter Scope: Date (${filterMeta.dateLabel})  |  Status (${filterMeta.statusFilter.toUpperCase()})  |  Records (${filteredOrders.length})`;
+  const reportTitle = "Resort Suite Booking History Report";
+  const subHeading = [
+    `Ref: ${refTag}`,
+    trimmedNic ? `NIC Filter: ${trimmedNic}` : null,
+    `Date Period: ${filterMeta.dateLabel}`,
+    `Status: ${filterMeta.statusFilter.replace("_", " ").toUpperCase()}`,
+    `Records (${filteredOrders.length})`,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
 
   let cursorY = drawOfficialLetterhead(doc, reportTitle, subHeading);
 
@@ -453,7 +452,7 @@ export async function downloadFilteredHistoryReportPdf(
       item.booking_reference,
       `${item.guest_name}\nNIC: ${item.guest_nic}`,
       item.guest_phone,
-      `${item.check_in} -> ${item.check_out}\n(${item.nights} ${item.nights === 1 ? "Night" : "Nights"})`,
+      `From ${item.check_in} to ${item.check_out}\n(${item.nights} ${item.nights === 1 ? "Night" : "Nights"})`,
       `${item.room_labels.join(", ")}\n${formatGuestBreakdown(item)}`,
       String((item.food_orders ?? []).length),
       String((item.vehicle_reservations ?? []).length),
@@ -500,17 +499,11 @@ export async function downloadFilteredHistoryReportPdf(
   });
 
   cursorY = getLastTableY(doc, cursorY) + 4;
-  drawSignatureBlock(
-    doc,
-    cursorY,
-    filterMeta.searchQuery.trim()
-      ? `HIST-${filterMeta.searchQuery.trim().toUpperCase()}`
-      : "HIST-FILTERED"
-  );
+  drawSignatureBlock(doc, cursorY, refTag);
   attachPageFooters(doc);
 
-  const slugPart = filterMeta.searchQuery.trim()
-    ? filterMeta.searchQuery.trim().replace(/[^a-zA-Z0-9_-]+/g, "-")
-    : "Filtered-History";
-  doc.save(`Creek-View-Inn-${slugPart}-Report.pdf`);
+  const slugPart = trimmedNic
+    ? trimmedNic.replace(/[^a-zA-Z0-9_-]+/g, "-")
+    : "Findings";
+  doc.save(`Resort-Suite-Booking-History-Report-${slugPart}.pdf`);
 }
