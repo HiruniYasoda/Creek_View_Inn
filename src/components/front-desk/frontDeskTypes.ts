@@ -35,6 +35,40 @@ export interface ManualBookPayload {
   actionType: "hold" | "book";
 }
 
+export interface PaymentCompletionRecord {
+  id: string;
+  paid_at: string;
+  method: string;
+  reference_no: string;
+  amount: number;
+  verified_by: string;
+  status: "Completed" | "Pending" | "Voided";
+}
+
+export interface FoodOrderHistoryItem {
+  id: string;
+  food_code: string;
+  item_name: string;
+  meal_category: "Breakfast" | "Lunch" | "Dinner" | "Beverage" | "All Day";
+  room_label: string;
+  quantity: number;
+  unit_price: number;
+  ordered_at: string;
+}
+
+export interface VehicleReservationHistoryItem {
+  id: string;
+  vehicle_number: string;
+  model_name: string;
+  rental_type: "Hourly" | "Daily";
+  duration_label: string;
+  with_driver: boolean;
+  pickup_at: string;
+  return_at: string;
+  total_cost: number;
+  status: "Completed" | "Active" | "Reserved" | "Cancelled";
+}
+
 export interface FrontDeskReservationItem {
   id: string;
   booking_reference: string;
@@ -42,12 +76,17 @@ export interface FrontDeskReservationItem {
   guest_nic: string;
   guest_phone: string;
   guest_email: string;
+  guest_address?: string;
   room_ids: string[];
   room_labels: string[];
   check_in: string;
   check_out: string;
+  check_in_time?: string;
+  check_out_time?: string;
   nights: number;
   guests_count: number;
+  adults_count?: number;
+  children_count?: number;
   total_price: number;
   status: ReservationStatus;
   special_requests?: string;
@@ -57,6 +96,10 @@ export interface FrontDeskReservationItem {
   auto_expired?: boolean;
   /** Human-readable system release explanation shown in Expired Requests drawer */
   expired_reason?: string;
+  /** Detailed legal / audit history sub-records attached to the stay */
+  payment_records?: PaymentCompletionRecord[];
+  food_orders?: FoodOrderHistoryItem[];
+  vehicle_reservations?: VehicleReservationHistoryItem[];
 }
 
 export interface FrontDeskSettingsPreview {
@@ -174,7 +217,7 @@ export const PREVIEW_FRONT_DESK_ROOMS: FrontDeskRoomItem[] = [
   },
 ];
 
-// Preview reservation queue covering 3 active holds (order-wise), 2 auto-expired holds (5h+), and confirmed stays
+// Preview reservation queue covering active holds, confirmed stays, and expired/cancelled records
 export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
   {
     id: "res-1",
@@ -183,16 +226,58 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guest_nic: "199412304567",
     guest_phone: "+94771234567",
     guest_email: "kasun.p@example.com",
+    guest_address: "42 Temple Road, Maharagama, Colombo",
     room_ids: ["room-03", "room-04"],
     room_labels: ["Room 03", "Room 04"],
     check_in: "2026-12-03",
     check_out: "2026-12-05",
+    check_in_time: "14:00",
+    check_out_time: "11:00",
     nights: 2,
     guests_count: 5,
+    adults_count: 3,
+    children_count: 2,
     total_price: 41000,
     status: "pending",
     special_requests: "Early check-in if ready, bank ref entered with NIC",
     hold_minutes_remaining: 265,
+    payment_records: [
+      {
+        id: "pay-1",
+        paid_at: "2026-12-03 10:15",
+        method: "Bank Transfer (Commercial Bank)",
+        reference_no: "199412304567",
+        amount: 20500,
+        verified_by: "Pending Front Desk Check",
+        status: "Pending",
+      },
+    ],
+    food_orders: [
+      {
+        id: "fd-1",
+        food_code: "BF-01",
+        item_name: "Sri Lankan Traditional Breakfast Platter",
+        meal_category: "Breakfast",
+        room_label: "Room 03",
+        quantity: 3,
+        unit_price: 1500,
+        ordered_at: "Pre-ordered for 2026-12-04 08:00",
+      },
+    ],
+    vehicle_reservations: [
+      {
+        id: "vh-1",
+        vehicle_number: "WP-CAD-4418",
+        model_name: "KDH Luxury Van",
+        rental_type: "Daily",
+        duration_label: "1 Day (Horton Plains Tour)",
+        with_driver: true,
+        pickup_at: "2026-12-04 05:30",
+        return_at: "2026-12-04 16:00",
+        total_cost: 15500,
+        status: "Reserved",
+      },
+    ],
   },
   {
     id: "res-2",
@@ -201,16 +286,34 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guest_nic: "962451890V",
     guest_phone: "+94719876543",
     guest_email: "dilshan.s@example.com",
+    guest_address: "18/B Peradeniya Road, Kandy",
     room_ids: ["room-03"],
     room_labels: ["Room 03"],
     check_in: "2026-12-04",
     check_out: "2026-12-06",
+    check_in_time: "14:00",
+    check_out_time: "11:00",
     nights: 2,
     guests_count: 4,
+    adults_count: 4,
+    children_count: 0,
     total_price: 24000,
     status: "pending",
     special_requests: "Paid via Sampath online transfer, phone used as remark",
     hold_minutes_remaining: 42,
+    payment_records: [
+      {
+        id: "pay-2",
+        paid_at: "2026-12-04 09:40",
+        method: "Sampath Vishwa Online Transfer",
+        reference_no: "+94719876543",
+        amount: 24000,
+        verified_by: "Awaiting Verification",
+        status: "Pending",
+      },
+    ],
+    food_orders: [],
+    vehicle_reservations: [],
   },
   {
     id: "res-6",
@@ -219,16 +322,45 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guest_nic: "986140552V",
     guest_phone: "+94778899001",
     guest_email: "tharushi.w@example.com",
+    guest_address: "77 Flower Road, Colombo 07",
     room_ids: ["room-07", "room-09"],
     room_labels: ["Room 07", "Room 09"],
     check_in: "2026-12-05",
     check_out: "2026-12-07",
+    check_in_time: "14:00",
+    check_out_time: "11:00",
     nights: 2,
     guests_count: 4,
+    adults_count: 2,
+    children_count: 2,
     total_price: 35000,
     status: "pending",
     special_requests: "Family trip, bank slip sent via WhatsApp",
     hold_minutes_remaining: 175,
+    payment_records: [
+      {
+        id: "pay-6",
+        paid_at: "2026-12-04 11:20",
+        method: "WhatsApp Deposit Slip (BOC)",
+        reference_no: "986140552V",
+        amount: 17500,
+        verified_by: "Pending Slip Match",
+        status: "Pending",
+      },
+    ],
+    food_orders: [
+      {
+        id: "fd-6a",
+        food_code: "DN-02",
+        item_name: "Creek Grill BBQ Chicken Platter",
+        meal_category: "Dinner",
+        room_label: "Room 07",
+        quantity: 2,
+        unit_price: 3200,
+        ordered_at: "Pre-ordered for 2026-12-05 19:30",
+      },
+    ],
+    vehicle_reservations: [],
   },
   {
     id: "res-3",
@@ -237,17 +369,25 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guest_nic: "916782341V",
     guest_phone: "+94764443322",
     guest_email: "amaya.j@example.com",
+    guest_address: "105 Galle Road, Mount Lavinia",
     room_ids: ["room-06"],
     room_labels: ["Room 06"],
     check_in: "2026-12-02",
     check_out: "2026-12-03",
+    check_in_time: "14:00",
+    check_out_time: "11:00",
     nights: 1,
     guests_count: 2,
+    adults_count: 2,
+    children_count: 0,
     total_price: 8500,
     status: "cancelled",
     auto_expired: true,
     expired_reason: "Auto-removed after 5 hours without payment · Room 06 freed",
     special_requests: "No receipt received within 5h window",
+    payment_records: [],
+    food_orders: [],
+    vehicle_reservations: [],
   },
   {
     id: "res-7",
@@ -256,17 +396,25 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guest_nic: "198904512388",
     guest_phone: "+94712223344",
     guest_email: "rohan.ds@example.com",
+    guest_address: "29 Hill Street, Dehiwala",
     room_ids: ["room-06", "room-10"],
     room_labels: ["Room 06", "Room 10"],
     check_in: "2026-12-03",
     check_out: "2026-12-05",
+    check_in_time: "14:00",
+    check_out_time: "11:00",
     nights: 2,
     guests_count: 6,
+    adults_count: 4,
+    children_count: 2,
     total_price: 43000,
     status: "cancelled",
     auto_expired: true,
     expired_reason: "Auto-removed after 5 hours without payment · Rooms 06, 10 freed",
     special_requests: "Pending hold timed out automatically",
+    payment_records: [],
+    food_orders: [],
+    vehicle_reservations: [],
   },
   {
     id: "res-4",
@@ -275,15 +423,86 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guest_nic: "885120987V",
     guest_phone: "+94775551234",
     guest_email: "nimali.f@example.com",
+    guest_address: "14 Lake Crescent, Kurunegala",
     room_ids: ["room-05"],
     room_labels: ["Room 05"],
     check_in: "2026-12-01",
     check_out: "2026-12-03",
+    check_in_time: "13:30",
+    check_out_time: "11:00",
     nights: 2,
     guests_count: 3,
+    adults_count: 2,
+    children_count: 1,
     total_price: 25000,
     status: "confirmed",
     special_requests: "Heater requested in room",
+    payment_records: [
+      {
+        id: "pay-4a",
+        paid_at: "2026-11-30 16:45",
+        method: "Bank Transfer (Commercial Bank)",
+        reference_no: "885120987V",
+        amount: 20000,
+        verified_by: "Front Desk Officer",
+        status: "Completed",
+      },
+      {
+        id: "pay-4b",
+        paid_at: "2026-12-02 20:15",
+        method: "Cash at Front Desk",
+        reference_no: "RCP-7910-02",
+        amount: 9600,
+        verified_by: "Duty Manager",
+        status: "Completed",
+      },
+    ],
+    food_orders: [
+      {
+        id: "fd-4a",
+        food_code: "BF-01",
+        item_name: "Sri Lankan String Hoppers & Curry",
+        meal_category: "Breakfast",
+        room_label: "Room 05",
+        quantity: 3,
+        unit_price: 1200,
+        ordered_at: "2026-12-02 08:15",
+      },
+      {
+        id: "fd-4b",
+        food_code: "DN-04",
+        item_name: "Hot Pot Vegetable Rice & Devilled Chicken",
+        meal_category: "Dinner",
+        room_label: "Room 05",
+        quantity: 2,
+        unit_price: 2250,
+        ordered_at: "2026-12-02 19:45",
+      },
+      {
+        id: "fd-4c",
+        food_code: "BV-02",
+        item_name: "Ceylon Ginger Tea Pot",
+        meal_category: "Beverage",
+        room_label: "Room 05",
+        quantity: 2,
+        unit_price: 750,
+        ordered_at: "2026-12-02 16:30",
+      },
+    ],
+    vehicle_reservations: [
+      {
+        id: "vh-4a",
+        vehicle_number: "CP-CAA-7721",
+        model_name: "Toyota Prius Hybrid",
+        rental_type: "Daily",
+        duration_label: "1 Day (Gregory Lake & Ambewela)",
+        with_driver: true,
+        pickup_at: "2026-12-02 09:00",
+        return_at: "2026-12-02 17:30",
+        total_cost: 9500,
+        status: "Completed",
+      },
+    ],
   },
   {
     id: "res-5",
@@ -292,14 +511,56 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guest_nic: "P89421045",
     guest_phone: "+447700900123",
     guest_email: "d.miller@example.co.uk",
+    guest_address: "18 Kensington Gardens, London, UK (Passport Verified)",
     room_ids: ["room-08"],
     room_labels: ["Room 08"],
     check_in: "2026-12-01",
     check_out: "2026-12-02",
+    check_in_time: "14:15",
+    check_out_time: "10:45",
     nights: 1,
     guests_count: 4,
+    adults_count: 4,
+    children_count: 0,
     total_price: 13000,
     status: "confirmed",
+    payment_records: [
+      {
+        id: "pay-5a",
+        paid_at: "2026-12-01 14:15",
+        method: "Card Terminal (Visa)",
+        reference_no: "AUTH-810499",
+        amount: 16200,
+        verified_by: "Front Desk Officer",
+        status: "Completed",
+      },
+    ],
+    food_orders: [
+      {
+        id: "fd-5a",
+        food_code: "LN-03",
+        item_name: "Club Sandwich Deluxe & Fresh Lime",
+        meal_category: "Lunch",
+        room_label: "Room 08",
+        quantity: 4,
+        unit_price: 2100,
+        ordered_at: "2026-12-01 15:10",
+      },
+    ],
+    vehicle_reservations: [
+      {
+        id: "vh-5a",
+        vehicle_number: "CP-ABA-3390",
+        model_name: "Bajaj RE Tuk Tuk",
+        rental_type: "Hourly",
+        duration_label: "4 Hours (Tea Factory Excursion)",
+        with_driver: true,
+        pickup_at: "2026-12-01 15:30",
+        return_at: "2026-12-01 19:30",
+        total_cost: 3200,
+        status: "Completed",
+      },
+    ],
   },
 ];
 
