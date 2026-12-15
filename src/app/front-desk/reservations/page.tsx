@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -77,16 +77,10 @@ export default function FrontDeskReservationsPage() {
   const [checkOutDate, setCheckOutDate] = useState("");
   const [searchMode, setSearchMode] = useState<SearchFilterMode>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [todayStr, setTodayStr] = useState("");
   const [confirmTarget, setConfirmTarget] = useState<FrontDeskReservationItem | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [feedbackIsError, setFeedbackIsError] = useState(false);
-
-  // Capture today's ISO date cleanly on client mount for quick Today toggle
-  useEffect(() => {
-    setTodayStr(new Date().toISOString().split("T")[0]);
-  }, []);
 
   // Compute full-history counts across all statuses
   const stats = useMemo(() => {
@@ -117,18 +111,19 @@ export default function FrontDeskReservationsPage() {
     [orders, statusFilter, dateMode, checkInDate, checkOutDate, searchMode, searchQuery]
   );
 
-  // Quick Today toggle matching whichever date field toggle is active
+  // Quick Today toggle computed lazily inside user interaction / non-empty checks
+  const getTodayIso = () => new Date().toISOString().split("T")[0];
   const isTodaySelected =
-    (dateMode === "check_in" && Boolean(todayStr && checkInDate === todayStr)) ||
-    (dateMode === "check_out" && Boolean(todayStr && checkOutDate === todayStr)) ||
-    (dateMode === "both" && Boolean(todayStr && checkInDate === todayStr && !checkOutDate));
+    (dateMode === "check_in" && Boolean(checkInDate) && checkInDate === getTodayIso()) ||
+    (dateMode === "check_out" && Boolean(checkOutDate) && checkOutDate === getTodayIso()) ||
+    (dateMode === "both" && Boolean(checkInDate) && checkInDate === getTodayIso() && !checkOutDate);
 
   const handleToggleToday = () => {
-    if (!todayStr) return;
+    const today = getTodayIso();
     if (dateMode === "check_out") {
-      setCheckOutDate((prev) => (prev === todayStr ? "" : todayStr));
+      setCheckOutDate((prev) => (prev === today ? "" : today));
     } else {
-      setCheckInDate((prev) => (prev === todayStr ? "" : todayStr));
+      setCheckInDate((prev) => (prev === today ? "" : today));
     }
   };
 
