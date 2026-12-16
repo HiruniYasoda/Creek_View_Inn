@@ -74,6 +74,34 @@ export interface VehicleReservationHistoryItem {
   status: "Completed" | "Active" | "Reserved" | "Cancelled";
 }
 
+export type VehicleRequestQueueStatus =
+  | "awaiting"
+  | "confirmed"
+  | "active"
+  | "completed"
+  | "cancelled";
+
+export interface FrontDeskVehicleRequestItem {
+  id: string;
+  rental_number: string;
+  customer_type: "in_house_booking" | "external_walk_in";
+  booking_reference?: string;
+  customer_name: string;
+  customer_nic: string;
+  customer_phone: string;
+  room_label?: string;
+  vehicle_number: string;
+  model_name: string;
+  rental_type: "HOURLY" | "DAILY";
+  duration_label: string;
+  with_driver: boolean;
+  pickup_at: string;
+  return_at: string;
+  total_cost: number;
+  status: VehicleRequestQueueStatus;
+  notes?: string;
+}
+
 export interface FrontDeskReservationItem {
   id: string;
   booking_reference: string;
@@ -591,3 +619,84 @@ export function findOrderConflicts(
 
   return { competingHolds, confirmedConflicts };
 }
+
+// Preview Front Desk vehicle rental queue (linked in-house guests + external walk-in requests)
+export const PREVIEW_VEHICLE_REQUESTS: FrontDeskVehicleRequestItem[] = [
+  {
+    id: "vr-req-1",
+    rental_number: "VR-2026-104",
+    customer_type: "in_house_booking",
+    booking_reference: "CVI-8492",
+    customer_name: "Kasun Perera",
+    customer_nic: "199412304567",
+    customer_phone: "+94771234567",
+    room_label: "Room 03 & Room 04",
+    vehicle_number: "WP-CAD-4418",
+    model_name: "KDH Luxury Van",
+    rental_type: "DAILY",
+    duration_label: "1 Day (Horton Plains Tour)",
+    with_driver: true,
+    pickup_at: "2026-12-04 05:30",
+    return_at: "2026-12-04 16:00",
+    total_cost: 15500,
+    status: "awaiting",
+    notes: "Early morning sunrise departure · Driver confirmation requested",
+  },
+  {
+    id: "vr-req-2",
+    rental_number: "VR-2026-105",
+    customer_type: "external_walk_in",
+    customer_name: "Ruvindu Gamage",
+    customer_nic: "931180442V",
+    customer_phone: "+94769911220",
+    vehicle_number: "CP-CAA-7721",
+    model_name: "Toyota Prius Hybrid",
+    rental_type: "DAILY",
+    duration_label: "2 Days (Nuwara Eliya Sightseeing)",
+    with_driver: false,
+    pickup_at: "2026-12-05 09:00",
+    return_at: "2026-12-07 09:00",
+    total_cost: 19000,
+    status: "awaiting",
+    notes: "Driving license copy verified at desk · Awaiting deposit slip",
+  },
+  {
+    id: "vr-req-3",
+    rental_number: "VR-2026-101",
+    customer_type: "in_house_booking",
+    booking_reference: "CVI-7910",
+    customer_name: "Nimali Fernando",
+    customer_nic: "885120987V",
+    customer_phone: "+94775551234",
+    room_label: "Room 05",
+    vehicle_number: "CP-ABA-3390",
+    model_name: "Bajaj RE Tuk Tuk",
+    rental_type: "HOURLY",
+    duration_label: "3 Hours (Evening Town Visit)",
+    with_driver: true,
+    pickup_at: "2026-12-02 15:00",
+    return_at: "2026-12-02 18:00",
+    total_cost: 2400,
+    status: "active",
+    notes: "Dispatched from hotel gate",
+  },
+  {
+    id: "vr-req-4",
+    rental_number: "VR-2026-098",
+    customer_type: "in_house_booking",
+    booking_reference: "CVI-8104",
+    customer_name: "David Miller",
+    customer_nic: "P89421045",
+    customer_phone: "+447700900123",
+    room_label: "Room 08",
+    vehicle_number: "CP-ABA-3390",
+    model_name: "Bajaj RE Tuk Tuk",
+    rental_type: "HOURLY",
+    duration_label: "4 Hours (Tea Factory Excursion)",
+    with_driver: true,
+    pickup_at: "2026-12-01 15:30",
+    return_at: "2026-12-01 19:30",
+    total_cost: 3200,
+    status: "completed",
+  },
+];

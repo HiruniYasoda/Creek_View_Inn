@@ -5,10 +5,12 @@ import {
   DEFAULT_FRONT_DESK_SETTINGS,
   PREVIEW_FRONT_DESK_ROOMS,
   PREVIEW_RESERVATIONS,
+  PREVIEW_VEHICLE_REQUESTS,
   findOrderConflicts,
   type FrontDeskReservationItem,
   type FrontDeskRoomItem,
   type FrontDeskSettingsPreview,
+  type FrontDeskVehicleRequestItem,
   type ManualBookPayload,
 } from "@/components/front-desk/frontDeskTypes";
 
@@ -22,8 +24,10 @@ interface ActionResult {
 interface FrontDeskContextValue {
   orders: FrontDeskReservationItem[];
   rooms: FrontDeskRoomItem[];
+  vehicleRequests: FrontDeskVehicleRequestItem[];
   settings: FrontDeskSettingsPreview;
   pendingCount: number;
+  awaitingVehicleCount: number;
   confirmOrder: (orderId: string, releaseCompetingIds?: string[]) => ActionResult;
   rejectOrder: (orderId: string) => ActionResult;
   restoreExpiredOrder: (orderId: string) => ActionResult;
@@ -33,6 +37,10 @@ interface FrontDeskContextValue {
   checkOutRoom: (roomId: string) => ActionResult;
   checkOutOrder: (orderId: string, settlement: CheckOutSettlementPayload) => ActionResult;
   cancelAllForRoom: (roomId: string) => ActionResult;
+  confirmVehicleRequest: (requestId: string) => ActionResult;
+  dispatchVehicleRequest: (requestId: string) => ActionResult;
+  completeVehicleRequest: (requestId: string) => ActionResult;
+  cancelVehicleRequest: (requestId: string) => ActionResult;
   updateSettings: (next: FrontDeskSettingsPreview) => void;
 }
 
@@ -46,6 +54,8 @@ const FrontDeskContext = createContext<FrontDeskContextValue | undefined>(undefi
  */
 export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<FrontDeskReservationItem[]>(PREVIEW_RESERVATIONS);
+  const [vehicleRequests, setVehicleRequests] =
+    useState<FrontDeskVehicleRequestItem[]>(PREVIEW_VEHICLE_REQUESTS);
   const [settings, setSettings] = useState<FrontDeskSettingsPreview>(DEFAULT_FRONT_DESK_SETTINGS);
 
   // Live countdown ticker: decrements active hold timers every minute & frees rooms on 5h expiry
@@ -112,10 +122,15 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     });
   }, [orders]);
 
-  // Count active awaiting holds for top badges & action buttons
+  // Count active awaiting holds & vehicle requests for top badges
   const pendingCount = useMemo(
     () => orders.filter((o) => o.status === "pending").length,
     [orders]
+  );
+
+  const awaitingVehicleCount = useMemo(
+    () => vehicleRequests.filter((v) => v.status === "awaiting").length,
+    [vehicleRequests]
   );
 
   // Confirm an order (verified payment) and optionally cancel overlapping competing holds
@@ -450,6 +465,55 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  // Vehicle reservation queue actions
+  const confirmVehicleRequest = (requestId: string): ActionResult => {
+    const target = vehicleRequests.find((v) => v.id === requestId);
+    if (!target) return { ok: false, message: "Vehicle request not found." };
+    setVehicleRequests((prev) =>
+      prev.map((v) => (v.id === requestId ? { ...v, status: "confirmed" } : v))
+    );
+    return {
+      ok: true,
+      message: `Vehicle reservation ${target.rental_number} (${target.model_name}) confirmed for ${target.customer_name}.`,
+    };
+  };
+
+  const dispatchVehicleRequest = (requestId: string): ActionResult => {
+    const target = vehicleRequests.find((v) => v.id === requestId);
+    if (!target) return { ok: false, message: "Vehicle request not found." };
+    setVehicleRequests((prev) =>
+      prev.map((v) => (v.id === requestId ? { ...v, status: "active" } : v))
+    );
+    return {
+      ok: true,
+      message: `${target.model_name} (${target.vehicle_number}) marked Active / Dispatched.`,
+    };
+  };
+
+  const completeVehicleRequest = (requestId: string): ActionResult => {
+    const target = vehicleRequests.find((v) => v.id === requestId);
+    if (!target) return { ok: false, message: "Vehicle request not found." };
+    setVehicleRequests((prev) =>
+      prev.map((v) => (v.id === requestId ? { ...v, status: "completed" } : v))
+    );
+    return {
+      ok: true,
+      message: `Vehicle rental ${target.rental_number} marked Completed & returned.`,
+    };
+  };
+
+  const cancelVehicleRequest = (requestId: string): ActionResult => {
+    const target = vehicleRequests.find((v) => v.id === requestId);
+    if (!target) return { ok: false, message: "Vehicle request not found." };
+    setVehicleRequests((prev) =>
+      prev.map((v) => (v.id === requestId ? { ...v, status: "cancelled" } : v))
+    );
+    return {
+      ok: true,
+      message: `Vehicle request ${target.rental_number} cancelled.`,
+    };
+  };
+
   // Update dynamic booking settings (WhatsApp number & hold duration)
   const updateSettings = (next: FrontDeskSettingsPreview) => {
     setSettings(next);
@@ -460,8 +524,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       value={{
         orders,
         rooms,
+        vehicleRequests,
         settings,
         pendingCount,
+        awaitingVehicleCount,
         confirmOrder,
         rejectOrder,
         restoreExpiredOrder,
@@ -471,6 +537,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         checkOutRoom,
         checkOutOrder,
         cancelAllForRoom,
+        confirmVehicleRequest,
+        dispatchVehicleRequest,
+        completeVehicleRequest,
+        cancelVehicleRequest,
         updateSettings,
       }}
     >
