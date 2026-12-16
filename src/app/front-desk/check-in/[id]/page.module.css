@@ -2,6 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+  font-family: var(--font-sans);
 }
 
 .topBar {
@@ -71,93 +72,72 @@
   font-weight: 600;
 }
 
-/* Active Room Selector Bar for Multi-Room Orders */
-.roomSelectorCard {
-  box-sizing: border-box;
-  width: 100%;
-  background-color: #f3f4f6;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.1rem 1.35rem;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-}
-
-:global(.dark) .roomSelectorCard {
-  background-color: #1c2128;
-}
-
-.roomTabsRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-}
-
-.roomTabBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.48rem 1rem;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background-color: var(--bg-card);
-  color: var(--text-primary);
-  font-size: 0.84rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.roomTabBtn:hover {
-  border-color: var(--primary-gold);
-  color: var(--primary-gold);
-}
-
-.roomTabBtnActive {
-  background-color: var(--primary-gold);
-  border-color: var(--primary-gold);
-  color: #ffffff !important;
-  box-shadow: var(--shadow-sm);
-}
-
-/* Shared Section Container */
+/* Complete Room Card Shell (1 full card rendered per suite included in booking) */
 .sectionCard {
   box-sizing: border-box;
   width: 100%;
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 1.5rem 1.75rem;
+  padding: 1.6rem 1.8rem;
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 1.35rem;
 }
 
-.sectionHeader {
+.roomCardHeader {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid var(--border);
+  gap: 0.85rem;
+  padding-bottom: 0.95rem;
+  border-bottom: 1.5px solid var(--border);
 }
 
-.sectionTitle {
+.roomCardTitle {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 1.12rem;
+  gap: 0.55rem;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
 }
 
-/* Meal Filter Tabs (Breakfast, Lunch, Dinner, Beverage) */
+/* Prominent larger Target Room badge so it is immediately noticeable */
+.targetRoomBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 1.05rem;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-gold-light);
+  border: 1.5px solid var(--primary-gold-border);
+  color: var(--primary-gold);
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.subSectionBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.subSectionHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* Meal Filter Tabs (Breakfast, Lunch, Dinner, Beverages) */
 .mealTabsRow {
   display: flex;
   flex-wrap: wrap;
@@ -181,6 +161,7 @@
   border: 1px solid var(--border);
   background-color: var(--bg-secondary);
   color: var(--text-secondary);
+  font-family: var(--font-sans);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -207,12 +188,13 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.83rem;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
   text-align: left;
 }
 
 .table th {
-  padding: 0.68rem 0.85rem;
+  padding: 0.7rem 0.9rem;
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -224,7 +206,7 @@
 }
 
 .table td {
-  padding: 0.72rem 0.85rem;
+  padding: 0.75rem 0.9rem;
   border-bottom: 1px solid var(--border);
   color: var(--text-primary);
   vertical-align: middle;
@@ -234,21 +216,25 @@
   border-bottom: none;
 }
 
-.portionSelect,
+.portionSelectWrap {
+  min-width: 220px;
+  max-width: 280px;
+}
+
 .qtyInput,
 .inputControl {
   box-sizing: border-box;
-  padding: 0.44rem 0.65rem;
+  font-family: var(--font-sans);
+  padding: 0.46rem 0.7rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background-color: var(--bg-secondary);
   color: var(--text-primary);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   outline: none;
   transition: var(--transition);
 }
 
-.portionSelect:focus,
 .qtyInput:focus,
 .inputControl:focus {
   border-color: var(--primary-gold);
@@ -256,27 +242,13 @@
 }
 
 .qtyInput {
-  width: 68px;
+  width: 72px;
   text-align: center;
   font-weight: 700;
 }
 
 .inputControl {
   width: 100%;
-}
-
-.roomBadgePill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.18rem 0.55rem;
-  border-radius: var(--radius-full);
-  background-color: var(--primary-gold-light);
-  border: 1px solid var(--primary-gold-border);
-  color: var(--primary-gold);
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .removeIconBtn {
@@ -296,6 +268,12 @@
 .removeIconBtn:hover {
   background-color: #dc2626;
   color: #ffffff;
+}
+
+/* Divider inside Room Card between Dining & Vehicle sections */
+.cardInnerDivider {
+  border-top: 1px dashed var(--border);
+  padding-top: 1.25rem;
 }
 
 /* Add Vehicle Form Grid */
