@@ -69,7 +69,7 @@ export default function FrontDeskLanding() {
         </p>
       </section>
 
-      {/* 3 Priority Golden Queue Pills Ordered Left-to-Right by Usage Frequency */}
+      {/* 3 Priority Golden Queue Buttons Ordered Left-to-Right by Usage Frequency */}
       <div className={styles.quickAlertsRow} aria-label="Priority front desk queues">
         <Link
           href="/front-desk/pending-holds"
@@ -77,8 +77,11 @@ export default function FrontDeskLanding() {
           id="landing-pending-holds-alert-btn"
         >
           <span className={styles.pendingAlertBtnLabel}>
-            <Clock size={16} />
-            <span>{pendingCount} Pending Holds Awaiting Review</span>
+            <Clock size={18} />
+            <span className={styles.pendingAlertBtnText}>
+              <span>{pendingCount} Pending Reservations</span>
+              <span className={styles.pendingAlertSub}>Awaiting Payment</span>
+            </span>
           </span>
           <ArrowRight size={16} />
         </Link>
@@ -89,8 +92,11 @@ export default function FrontDeskLanding() {
           id="landing-awaiting-checkin-alert-btn"
         >
           <span className={styles.pendingAlertBtnLabel}>
-            <KeyRound size={16} />
-            <span>{awaitingCheckInCount} Awaiting Check-In</span>
+            <KeyRound size={18} />
+            <span className={styles.pendingAlertBtnText}>
+              <span>{awaitingCheckInCount} Pending Check-Ins</span>
+              <span className={styles.pendingAlertSub}>Awaiting Arrivals</span>
+            </span>
           </span>
           <ArrowRight size={16} />
         </Link>
@@ -101,8 +107,11 @@ export default function FrontDeskLanding() {
           id="landing-awaiting-vehicles-alert-btn"
         >
           <span className={styles.pendingAlertBtnLabel}>
-            <Car size={16} />
-            <span>{awaitingVehicleCount} Vehicle Requests Awaiting</span>
+            <Car size={18} />
+            <span className={styles.pendingAlertBtnText}>
+              <span>{awaitingVehicleCount} Pending Vehicle Rentals</span>
+              <span className={styles.pendingAlertSub}>Awaiting Confirmation</span>
+            </span>
           </span>
           <ArrowRight size={16} />
         </Link>

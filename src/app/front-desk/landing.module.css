@@ -56,24 +56,35 @@
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.8rem 1.2rem;
-  border-radius: var(--radius-full);
+  gap: 0.75rem;
+  padding: 0.85rem 1.35rem;
+  border-radius: var(--radius-lg);
   background: linear-gradient(135deg, #c6923c 0%, #a57224 100%);
   color: #ffffff;
   border: 1px solid #d4a656;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   font-weight: 700;
   text-decoration: none;
   box-shadow: 0 4px 14px rgba(179, 130, 53, 0.35);
   transition: var(--transition);
-  white-space: nowrap;
 }
 
 .pendingAlertBtnLabel {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.7rem;
+}
+
+.pendingAlertBtnText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.pendingAlertSub {
+  font-size: 0.74rem;
+  font-weight: 500;
+  opacity: 0.9;
 }
 
 .pendingAlertBtn:hover {
