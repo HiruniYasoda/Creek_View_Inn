@@ -12,6 +12,8 @@ import {
   type ManualBookPayload,
 } from "@/components/front-desk/frontDeskTypes";
 
+import type { CheckOutSettlementPayload } from "@/lib/frontDeskCheckout";
+
 interface ActionResult {
   ok: boolean;
   message: string;
@@ -28,6 +30,7 @@ interface FrontDeskContextValue {
   extendOrderHold: (orderId: string, extraHours?: number) => ActionResult;
   bookManualRoom: (payload: ManualBookPayload) => ActionResult;
   checkOutRoom: (roomId: string) => ActionResult;
+  checkOutOrder: (orderId: string, settlement: CheckOutSettlementPayload) => ActionResult;
   cancelAllForRoom: (roomId: string) => ActionResult;
   updateSettings: (next: FrontDeskSettingsPreview) => void;
 }
@@ -317,6 +320,65 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  // Complete full check-out for a confirmed reservation, recording final settlement & releasing all suites
+  const checkOutOrder = (
+    orderId: string,
+    settlement: CheckOutSettlementPayload
+  ): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) {
+      return { ok: false, message: "Confirmed reservation not found." };
+    }
+    if (target.status !== "confirmed") {
+      return { ok: false, message: "Only confirmed reservations can be checked out." };
+    }
+
+    const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const serviceTag = settlement.includeServiceCharge
+      ? `Includes 10% Service Charge (${settlement.serviceChargeAmount.toLocaleString()} LKR)`
+      : "No Service Charge added";
+    const noteSuffix = settlement.note?.trim() ? ` · Note: ${settlement.note.trim()}` : "";
+
+    setOrders((prev) =>
+      prev.map((order) => {
+        if (order.id !== orderId) return order;
+
+        const existingPayments = order.payment_records ?? [];
+        const nextPayments =
+          settlement.netPaidNow > 0
+            ? [
+                ...existingPayments,
+                {
+                  id: `pay-checkout-${order.id}`,
+                  paid_at: nowStamp,
+                  method: settlement.paymentMethod || "Cash / Card at Front Desk",
+                  reference_no: `CHK-${order.booking_reference}`,
+                  amount: settlement.netPaidNow,
+                  verified_by: "Front Desk Officer",
+                  status: "Completed" as const,
+                },
+              ]
+            : existingPayments;
+
+        return {
+          ...order,
+          status: "checked_out",
+          payment_records: nextPayments,
+          special_requests: `${
+            order.special_requests ? `${order.special_requests} · ` : ""
+          }[Checked Out: ${serviceTag}${noteSuffix}]`,
+        };
+      })
+    );
+
+    return {
+      ok: true,
+      message: `Check-out confirmed for ${target.guest_name} (${target.booking_reference}) — ${target.room_labels.join(
+        ", "
+      )} released to Available.`,
+    };
+  };
+
   // Cancel all active pending/confirmed reservations attached to a specific room and free it
   const cancelAllForRoom = (roomId: string): ActionResult => {
     const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
@@ -366,6 +428,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         extendOrderHold,
         bookManualRoom,
         checkOutRoom,
+        checkOutOrder,
         cancelAllForRoom,
         updateSettings,
       }}
