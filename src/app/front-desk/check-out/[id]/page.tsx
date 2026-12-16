@@ -369,6 +369,42 @@ export default function SingleReservationCheckOutPage() {
                 )}
               </div>
 
+              {/* Additional Charges Recorded For This Room (if any) */}
+              {roomItem.additionalCharges.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.84rem", fontWeight: 700, color: "var(--text-primary)" }}>
+                    <Receipt size={14} color="var(--primary-gold)" />
+                    Additional Charges for {roomItem.roomName} ({roomItem.additionalCharges.length})
+                  </div>
+                  <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th>Reference of Changes</th>
+                          <th>Added At</th>
+                          <th>Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {roomItem.additionalCharges.map((chg) => (
+                          <tr key={chg.id}>
+                            <td>
+                              <strong>{chg.reference}</strong>
+                            </td>
+                            <td>{chg.added_at}</td>
+                            <td>
+                              <strong style={{ color: "var(--primary-gold)" }}>
+                                {chg.amount.toLocaleString()} LKR
+                              </strong>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {/* Per-Room Summary Reason */}
               <div className={styles.roomFooterFormula}>
                 <span style={{ color: "var(--text-secondary)" }}>
@@ -505,6 +541,15 @@ export default function SingleReservationCheckOutPage() {
               <span className={styles.ledgerColon}>:</span>
               <span className={styles.ledgerValue}>{breakdown.foodTotal.toLocaleString()} LKR</span>
             </div>
+            {breakdown.additionalChargesTotal > 0 && (
+              <div className={styles.ledgerRow}>
+                <span>Additional Charges Total</span>
+                <span className={styles.ledgerColon}>:</span>
+                <span className={styles.ledgerValue}>
+                  {breakdown.additionalChargesTotal.toLocaleString()} LKR
+                </span>
+              </div>
+            )}
             {breakdown.vehicleTotal > 0 && (
               <div className={styles.ledgerRow}>
                 <span>Vehicle Rentals Total</span>
