@@ -7,6 +7,8 @@
 
 /* Simple header strip introducing the workspace (no embedded action buttons) */
 .heroStrip {
+  box-sizing: border-box;
+  width: 100%;
   padding: 1.75rem 2rem;
   background-color: var(--bg-card);
   border: 1px solid var(--border);
@@ -14,12 +16,13 @@
   box-shadow: var(--shadow-sm);
 }
 
-/* Twin Golden Alert Buttons Strip placed directly beneath Hero Card */
+/* Full-width balanced 2-column Golden Alert Buttons Strip spanning left-to-right */
 .quickAlertsRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.9rem;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
 }
 
 .eyebrow {
@@ -46,22 +49,31 @@
   margin: 0;
 }
 
-/* Attention-catching gold alert button linking to dedicated Pending Holds page */
+/* Attention-catching full-width gold alert buttons linking to Pending Holds & Arrivals */
 .pendingAlertBtn {
+  box-sizing: border-box;
+  width: 100%;
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.65rem 1.2rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.4rem;
   border-radius: var(--radius-full);
   background: linear-gradient(135deg, #c6923c 0%, #a57224 100%);
   color: #ffffff;
   border: 1px solid #d4a656;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   font-weight: 700;
   text-decoration: none;
   box-shadow: 0 4px 14px rgba(179, 130, 53, 0.35);
   transition: var(--transition);
   white-space: nowrap;
+}
+
+.pendingAlertBtnLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
 }
 
 .pendingAlertBtn:hover {
@@ -93,6 +105,7 @@
 }
 
 .actionCard {
+  box-sizing: border-box;
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -172,6 +185,7 @@
 }
 
 @media (max-width: 900px) {
+  .quickAlertsRow,
   .actionsGrid {
     grid-template-columns: 1fr;
   }

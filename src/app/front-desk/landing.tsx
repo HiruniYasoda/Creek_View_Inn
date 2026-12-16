@@ -68,16 +68,18 @@ export default function FrontDeskLanding() {
         </p>
       </section>
 
-      {/* Twin Golden Queue Pills Positioned Beneath Hero Card */}
+      {/* Twin Full-Width Golden Queue Pills Positioned Beneath Hero Card */}
       <div className={styles.quickAlertsRow} aria-label="Priority front desk queues">
         <Link
           href="/front-desk/pending-holds"
           className={styles.pendingAlertBtn}
           id="landing-pending-holds-alert-btn"
         >
-          <Clock size={16} />
-          <span>{pendingCount} Pending Holds Awaiting Review</span>
-          <ArrowRight size={15} />
+          <span className={styles.pendingAlertBtnLabel}>
+            <Clock size={16} />
+            <span>{pendingCount} Pending Holds Awaiting Review</span>
+          </span>
+          <ArrowRight size={16} />
         </Link>
 
         <Link
@@ -85,9 +87,11 @@ export default function FrontDeskLanding() {
           className={styles.pendingAlertBtn}
           id="landing-awaiting-checkin-alert-btn"
         >
-          <KeyRound size={16} />
-          <span>{awaitingCheckInCount} Awaiting Check-In</span>
-          <ArrowRight size={15} />
+          <span className={styles.pendingAlertBtnLabel}>
+            <KeyRound size={16} />
+            <span>{awaitingCheckInCount} Awaiting Check-In</span>
+          </span>
+          <ArrowRight size={16} />
         </Link>
       </div>
 
