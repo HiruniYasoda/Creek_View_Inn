@@ -2,21 +2,24 @@
 .landingWrapper {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 1.5rem;
 }
 
-/* Simple header strip introducing the workspace */
+/* Simple header strip introducing the workspace (no embedded action buttons) */
 .heroStrip {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 1.25rem;
   padding: 1.75rem 2rem;
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
+}
+
+/* Twin Golden Alert Buttons Strip placed directly beneath Hero Card */
+.quickAlertsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
 }
 
 .eyebrow {

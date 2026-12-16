@@ -38,9 +38,9 @@ export default function FrontDeskLanding() {
   } | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState("");
 
-  const confirmedCount = orders.filter(
-    (o) => o.status === "confirmed" || o.status === "checked_in"
-  ).length;
+  const awaitingCheckInCount = orders.filter((o) => o.status === "confirmed").length;
+  const stayInsCount = orders.filter((o) => o.status === "checked_in").length;
+  const activeCheckOutCount = awaitingCheckInCount + stayInsCount;
 
   // Navigate to dedicated /front-desk/book page with optional suite & date query prefill
   const navigateToBookPage = (
@@ -59,17 +59,17 @@ export default function FrontDeskLanding() {
   return (
     <div className={styles.landingWrapper} id="front-desk-landing">
 
-      {/* Top Welcome & Pending Queue Indicator */}
+      {/* Pure Header Card (Zero buttons inside hero card) */}
       <section className={styles.heroStrip} aria-label="Front Desk Overview">
-        <div>
-          <span className={styles.eyebrow}>Creek View Inn · Operations</span>
-          <h1 className={styles.pageTitle}>Front Desk Landing</h1>
-          <p className={styles.pageSubtitle}>
-            Manage walk-in bookings, guest check-outs, pending payment holds, and live room availability.
-          </p>
-        </div>
+        <span className={styles.eyebrow}>Creek View Inn · Operations</span>
+        <h1 className={styles.pageTitle}>Front Desk Landing</h1>
+        <p className={styles.pageSubtitle}>
+          Manage walk-in bookings, guest check-outs, pending payment holds, and live room availability.
+        </p>
+      </section>
 
-        {/* Attention-catching gold alert button leading to active Pending Holds page */}
+      {/* Twin Golden Queue Pills Positioned Beneath Hero Card */}
+      <div className={styles.quickAlertsRow} aria-label="Priority front desk queues">
         <Link
           href="/front-desk/pending-holds"
           className={styles.pendingAlertBtn}
@@ -79,7 +79,17 @@ export default function FrontDeskLanding() {
           <span>{pendingCount} Pending Holds Awaiting Review</span>
           <ArrowRight size={15} />
         </Link>
-      </section>
+
+        <Link
+          href="/front-desk/arrivals"
+          className={styles.pendingAlertBtn}
+          id="landing-awaiting-checkin-alert-btn"
+        >
+          <KeyRound size={16} />
+          <span>{awaitingCheckInCount} Awaiting Check-In</span>
+          <ArrowRight size={15} />
+        </Link>
+      </div>
 
       {/* Optional Confirmation Toast Banner */}
       {feedbackMsg && (
@@ -137,20 +147,20 @@ export default function FrontDeskLanding() {
               className={`btn btn-secondary ${styles.actionButton}`}
               id="landing-check-out-btn"
             >
-              Check Out ({confirmedCount} Active) <ArrowRight size={16} />
+              Check Out ({activeCheckOutCount} Active) <ArrowRight size={16} />
             </Link>
           </div>
         </div>
 
-        {/* Action 3: Manage Check-Ins & In-House Stays */}
+        {/* Action 3: Stay-In Management */}
         <div className={styles.actionCard} id="action-card-check-in">
           <div>
             <div className={styles.iconBoxSlate}>
               <KeyRound size={24} />
             </div>
-            <h2 className={styles.actionTitle}>Manage Check-Ins</h2>
+            <h2 className={styles.actionTitle}>Stay-In Management</h2>
             <p className={styles.actionDesc}>
-              Check in arriving confirmed guests and manage currently in-house occupied rooms &amp; requests.
+              Manage guests currently checked in, active occupied rooms, and in-house stay requests.
             </p>
           </div>
           <div className={styles.actionFooter}>
@@ -159,7 +169,7 @@ export default function FrontDeskLanding() {
               className={`btn btn-primary ${styles.actionButton}`}
               id="landing-manage-checkin-btn"
             >
-              Manage Check-Ins ({confirmedCount}) <ArrowRight size={16} />
+              Manage Stay-Ins ({stayInsCount}) <ArrowRight size={16} />
             </Link>
           </div>
         </div>
