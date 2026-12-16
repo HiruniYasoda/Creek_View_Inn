@@ -41,6 +41,34 @@ interface FrontDeskContextValue {
   dispatchVehicleRequest: (requestId: string) => ActionResult;
   completeVehicleRequest: (requestId: string) => ActionResult;
   cancelVehicleRequest: (requestId: string) => ActionResult;
+  addFoodOrderToStay: (
+    orderId: string,
+    item: {
+      food_code: string;
+      item_name: string;
+      meal_category: "Breakfast" | "Lunch" | "Dinner" | "Beverage" | "All Day";
+      room_label: string;
+      quantity: number;
+      unit_price: number;
+    }
+  ) => ActionResult;
+  removeFoodOrderFromStay: (orderId: string, foodId: string) => ActionResult;
+  addVehicleToStay: (
+    orderId: string,
+    vehicle: {
+      vehicle_number: string;
+      model_name: string;
+      rental_type: "Hourly" | "Daily";
+      duration_label: string;
+      with_driver: boolean;
+      pickup_at: string;
+      return_at: string;
+      total_cost: number;
+      room_label?: string;
+    }
+  ) => ActionResult;
+  removeVehicleFromStay: (orderId: string, vehicleId: string) => ActionResult;
+  updateStayNotes: (orderId: string, notes: string) => ActionResult;
   updateSettings: (next: FrontDeskSettingsPreview) => void;
 }
 
@@ -514,6 +542,144 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  // In-house Stay-In management: add/remove per-room food orders, vehicles, and notes
+  const addFoodOrderToStay = (
+    orderId: string,
+    item: {
+      food_code: string;
+      item_name: string;
+      meal_category: "Breakfast" | "Lunch" | "Dinner" | "Beverage" | "All Day";
+      room_label: string;
+      quantity: number;
+      unit_price: number;
+    }
+  ): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Stay record not found." };
+
+    const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const nextFoodId = `fd-${target.id}-${Date.now()}`;
+
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              food_orders: [
+                ...(order.food_orders ?? []),
+                {
+                  id: nextFoodId,
+                  food_code: item.food_code,
+                  item_name: item.item_name,
+                  meal_category: item.meal_category,
+                  room_label: item.room_label,
+                  quantity: Math.max(1, item.quantity),
+                  unit_price: item.unit_price,
+                  ordered_at: nowStamp,
+                },
+              ],
+            }
+          : order
+      )
+    );
+
+    return {
+      ok: true,
+      message: `Added ${item.quantity}× ${item.item_name} to ${item.room_label}.`,
+    };
+  };
+
+  const removeFoodOrderFromStay = (orderId: string, foodId: string): ActionResult => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              food_orders: (order.food_orders ?? []).filter((f) => f.id !== foodId),
+            }
+          : order
+      )
+    );
+    return { ok: true, message: "Food item removed from stay order." };
+  };
+
+  const addVehicleToStay = (
+    orderId: string,
+    vehicle: {
+      vehicle_number: string;
+      model_name: string;
+      rental_type: "Hourly" | "Daily";
+      duration_label: string;
+      with_driver: boolean;
+      pickup_at: string;
+      return_at: string;
+      total_cost: number;
+      room_label?: string;
+    }
+  ): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Stay record not found." };
+
+    const nextVehicleId = `vh-${target.id}-${Date.now()}`;
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              vehicle_reservations: [
+                ...(order.vehicle_reservations ?? []),
+                {
+                  id: nextVehicleId,
+                  vehicle_number: vehicle.vehicle_number,
+                  model_name: vehicle.model_name,
+                  rental_type: vehicle.rental_type,
+                  duration_label: vehicle.duration_label,
+                  with_driver: vehicle.with_driver,
+                  pickup_at: vehicle.pickup_at,
+                  return_at: vehicle.return_at,
+                  total_cost: vehicle.total_cost,
+                  room_label: vehicle.room_label,
+                  status: "Reserved",
+                },
+              ],
+            }
+          : order
+      )
+    );
+
+    return {
+      ok: true,
+      message: `Attached ${vehicle.model_name} (${vehicle.vehicle_number}) to ${
+        vehicle.room_label || target.booking_reference
+      }.`,
+    };
+  };
+
+  const removeVehicleFromStay = (orderId: string, vehicleId: string): ActionResult => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              vehicle_reservations: (order.vehicle_reservations ?? []).filter(
+                (v) => v.id !== vehicleId
+              ),
+            }
+          : order
+      )
+    );
+    return { ok: true, message: "Vehicle reservation removed from stay." };
+  };
+
+  const updateStayNotes = (orderId: string, notes: string): ActionResult => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId ? { ...order, special_requests: notes } : order
+      )
+    );
+    return { ok: true, message: "Stay notes updated." };
+  };
+
   // Update dynamic booking settings (WhatsApp number & hold duration)
   const updateSettings = (next: FrontDeskSettingsPreview) => {
     setSettings(next);
@@ -541,6 +707,11 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         dispatchVehicleRequest,
         completeVehicleRequest,
         cancelVehicleRequest,
+        addFoodOrderToStay,
+        removeFoodOrderFromStay,
+        addVehicleToStay,
+        removeVehicleFromStay,
+        updateStayNotes,
         updateSettings,
       }}
     >

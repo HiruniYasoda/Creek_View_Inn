@@ -71,7 +71,33 @@ export interface VehicleReservationHistoryItem {
   pickup_at: string;
   return_at: string;
   total_cost: number;
+  room_label?: string;
   status: "Completed" | "Active" | "Reserved" | "Cancelled";
+}
+
+export interface FoodPortionOption {
+  label: string;
+  price: number;
+}
+
+export interface FrontDeskMenuCatalogItem {
+  id: string;
+  food_code: string;
+  name: string;
+  meal_category: "Breakfast" | "Lunch" | "Dinner" | "Beverage";
+  sub_category: string;
+  portions: FoodPortionOption[];
+}
+
+export interface FrontDeskFleetVehicleItem {
+  id: string;
+  vehicle_number: string;
+  model_name: string;
+  cost_per_hour: number;
+  cost_per_day: number;
+  driver_fee_per_day: number;
+  number_of_passengers: number;
+  provide_driver: boolean;
 }
 
 export type VehicleRequestQueueStatus =
@@ -698,5 +724,155 @@ export const PREVIEW_VEHICLE_REQUESTS: FrontDeskVehicleRequestItem[] = [
     return_at: "2026-12-01 19:30",
     total_cost: 3200,
     status: "completed",
+  },
+];
+
+// Starter food menu catalog structured by Meal Type with per-portion pricing (synced with DB later)
+export const PREVIEW_MENU_CATALOG: FrontDeskMenuCatalogItem[] = [
+  {
+    id: "menu-bf-1",
+    food_code: "BF-01",
+    name: "Sri Lankan Traditional Breakfast (String Hoppers & Curry)",
+    meal_category: "Breakfast",
+    sub_category: "Sri Lankan Morning",
+    portions: [
+      { label: "Regular (1 Person)", price: 1200 },
+      { label: "Family Platter (3-4 Persons)", price: 3400 },
+    ],
+  },
+  {
+    id: "menu-bf-2",
+    food_code: "BF-02",
+    name: "Creek View Signature English Breakfast",
+    meal_category: "Breakfast",
+    sub_category: "Continental",
+    portions: [
+      { label: "Standard Plate", price: 1800 },
+      { label: "Deluxe Double Eggs & Sausages", price: 2450 },
+    ],
+  },
+  {
+    id: "menu-ln-1",
+    food_code: "LN-01",
+    name: "Traditional Clay-Pot Rice & Curry Feast",
+    meal_category: "Lunch",
+    sub_category: "Local Specials",
+    portions: [
+      { label: "Veg / Egg (Regular)", price: 1400 },
+      { label: "Chicken Curry (Regular)", price: 1950 },
+      { label: "Chicken / Fish Sharing Pot (3 Persons)", price: 4800 },
+    ],
+  },
+  {
+    id: "menu-ln-2",
+    food_code: "LN-03",
+    name: "Club Sandwich Deluxe & Seasoned Fries",
+    meal_category: "Lunch",
+    sub_category: "Light & Western",
+    portions: [
+      { label: "Half Portion", price: 1250 },
+      { label: "Full Decker Set", price: 2100 },
+    ],
+  },
+  {
+    id: "menu-dn-1",
+    food_code: "DN-01",
+    name: "Hot Pot Vegetable Fried Rice & Devilled Chicken",
+    meal_category: "Dinner",
+    sub_category: "Wok & Devilled",
+    portions: [
+      { label: "Small (1 Person)", price: 1650 },
+      { label: "Regular (2 Persons)", price: 2250 },
+      { label: "Large Family Bowl (4 Persons)", price: 4200 },
+    ],
+  },
+  {
+    id: "menu-dn-2",
+    food_code: "DN-02",
+    name: "Creek Grill BBQ Chicken Platter",
+    meal_category: "Dinner",
+    sub_category: "Highland BBQ",
+    portions: [
+      { label: "Quarter Leg + Fries", price: 1950 },
+      { label: "Half Chicken Sizzler", price: 3200 },
+      { label: "Full Grill Platter", price: 5900 },
+    ],
+  },
+  {
+    id: "menu-dn-3",
+    food_code: "DN-03",
+    name: "Devilled Chicken & Cheese Kottu",
+    meal_category: "Dinner",
+    sub_category: "Sri Lankan Night",
+    portions: [
+      { label: "Regular Portion", price: 1850 },
+      { label: "Full Large Portion", price: 3100 },
+    ],
+  },
+  {
+    id: "menu-bv-1",
+    food_code: "BV-01",
+    name: "Spiced Ceylon Ginger Tea",
+    meal_category: "Beverage",
+    sub_category: "Hot Beverages",
+    portions: [
+      { label: "Single Cup", price: 400 },
+      { label: "Tea Pot (4 Cups)", price: 750 },
+    ],
+  },
+  {
+    id: "menu-bv-2",
+    food_code: "BV-02",
+    name: "Fresh Lime & Mint Cooler",
+    meal_category: "Beverage",
+    sub_category: "Fresh Juices",
+    portions: [
+      { label: "Tall Glass", price: 650 },
+      { label: "Pitcher / Jug (1L)", price: 1600 },
+    ],
+  },
+];
+
+// Starter fleet vehicles for attaching transport directly to in-house guest stays
+export const PREVIEW_FLEET_VEHICLES: FrontDeskFleetVehicleItem[] = [
+  {
+    id: "veh-1",
+    vehicle_number: "CP-CAA-7721",
+    model_name: "Toyota Prius Hybrid",
+    cost_per_hour: 1800,
+    cost_per_day: 9500,
+    driver_fee_per_day: 2500,
+    number_of_passengers: 4,
+    provide_driver: true,
+  },
+  {
+    id: "veh-2",
+    vehicle_number: "WP-CAD-4418",
+    model_name: "KDH Luxury Van",
+    cost_per_hour: 2800,
+    cost_per_day: 15500,
+    driver_fee_per_day: 3000,
+    number_of_passengers: 9,
+    provide_driver: true,
+  },
+  {
+    id: "veh-3",
+    vehicle_number: "CP-ABA-3390",
+    model_name: "Bajaj RE Tuk Tuk",
+    cost_per_hour: 800,
+    cost_per_day: 4500,
+    driver_fee_per_day: 1200,
+    number_of_passengers: 3,
+    provide_driver: true,
+  },
+  {
+    id: "veh-4",
+    vehicle_number: "CP-CBE-8821",
+    model_name: "Suzuki Wagon R",
+    cost_per_hour: 1300,
+    cost_per_day: 7000,
+    driver_fee_per_day: 2000,
+    number_of_passengers: 4,
+    provide_driver: false,
   },
 ];
