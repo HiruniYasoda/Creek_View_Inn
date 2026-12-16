@@ -41,112 +41,18 @@
   margin: 0.25rem 0 0;
 }
 
-.feedbackBanner {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem 1.1rem;
-  border-radius: var(--radius-sm);
-  background-color: var(--accent-forest-light);
-  border: 1px solid var(--accent-forest-border);
-  color: var(--accent-forest);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-/* Top Horizontal Card: Confirmed Arrivals (Awaiting Check-In) */
-.arrivalsHorizontalCard {
-  box-sizing: border-box;
-  width: 100%;
-  background-color: var(--bg-card);
-  border: 1.5px solid var(--primary-gold-border);
-  border-radius: var(--radius-lg);
-  padding: 1.35rem 1.5rem;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.arrivalsCardHeader {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.arrivalsCardTitle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.08rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.awaitingCountPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.85rem;
-  border-radius: var(--radius-full);
-  background-color: var(--primary-gold-light);
-  border: 1px solid var(--primary-gold-border);
-  color: var(--primary-gold);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.arrivalsRowsList {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.arrivalRowItem {
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.9rem 1.1rem;
-  border-radius: var(--radius-md);
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border);
-  transition: var(--transition);
-}
-
-.arrivalRowItem:hover {
-  border-color: var(--primary-gold);
-  box-shadow: var(--shadow-sm);
-}
-
-.arrivalIdentity {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 210px;
-}
-
-.arrivalMetaGroup {
+.topActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  font-size: 0.82rem;
-  color: var(--text-secondary);
+  gap: 0.65rem;
 }
 
-/* Below: Cardless Stay-Ins Section Heading + Total Visitors Pill */
+/* Stay-Ins Header + Total Visitors Pill */
 .stayInsSection {
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.15rem;
 }
 
 .stayInsHeader {
@@ -155,7 +61,8 @@
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
-  padding-top: 0.25rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border);
 }
 
 .stayInsTitle {
@@ -272,12 +179,12 @@
 }
 
 .emptyNotice {
-  padding: 1.15rem;
+  padding: 2rem 1rem;
   text-align: center;
   border: 1px dashed var(--border);
   border-radius: var(--radius-md);
   color: var(--text-muted);
-  font-size: 0.86rem;
+  font-size: 0.88rem;
 }
 
 @media (max-width: 900px) {

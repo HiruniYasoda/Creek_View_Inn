@@ -1,38 +1,32 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
   BedDouble,
-  CheckCircle2,
   Clock,
   KeyRound,
   LogOut,
   Users,
-  X,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import styles from "./page.module.css";
 
 /**
- * Manage Check-Ins & In-House Stays Page (/front-desk/check-in).
- * Top: Horizontal card displaying Confirmed Arrivals awaiting check-in verification.
- * Below (cardless): Currently Occupied Stay-Ins list + total visitors currently in-house.
+ * Pure Stay-In Management Page (/front-desk/check-in).
+ * Keeps the screen focused exclusively on guests currently staying in the hotel,
+ * while Confirmed Arrivals awaiting check-in live cleanly on /front-desk/arrivals.
  */
-export default function ManageCheckInPage() {
-  const { orders, confirmCheckIn } = useFrontDesk();
-  const [feedbackMsg, setFeedbackMsg] = useState("");
-  const [feedbackIsError, setFeedbackIsError] = useState(false);
+export default function StayInManagementPage() {
+  const { orders } = useFrontDesk();
 
-  // Confirmed reservations not yet checked in
-  const awaitingArrivals = useMemo(
-    () => orders.filter((o) => o.status === "confirmed"),
+  const awaitingCount = useMemo(
+    () => orders.filter((o) => o.status === "confirmed").length,
     [orders]
   );
 
-  // Guests currently checked into their rooms
   const stayIns = useMemo(
     () => orders.filter((o) => o.status === "checked_in"),
     [orders]
@@ -43,147 +37,45 @@ export default function ManageCheckInPage() {
     [stayIns]
   );
 
-  const handleConfirmCheckIn = (orderId: string) => {
-    const res = confirmCheckIn(orderId);
-    setFeedbackIsError(!res.ok);
-    setFeedbackMsg(res.message);
-  };
-
   return (
-    <div className={styles.wrapper} id="front-desk-manage-checkin-page">
+    <div className={styles.wrapper} id="front-desk-stay-in-management-page">
       {/* Top Bar */}
       <div className={styles.topBar}>
         <div>
-          <Link href="/front-desk" className={styles.backLink} id="checkin-back-to-landing">
+          <Link href="/front-desk" className={styles.backLink} id="stayin-back-to-landing">
             <ArrowLeft size={15} /> Back to Front Desk Landing
           </Link>
-          <h1 className={styles.pageTitle}>Manage Check-Ins &amp; In-House Stays</h1>
+          <h1 className={styles.pageTitle}>Stay-In Management</h1>
           <p className={styles.pageSubtitle}>
-            Confirm arriving guests at reception and manage currently checked-in stays.
+            Manage guests currently checked in and staying inside occupied suites.
           </p>
         </div>
 
-        <Link
-          href="/front-desk/check-out"
-          className="btn btn-secondary"
-          style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", textDecoration: "none" }}
-          id="checkin-go-checkout-link"
-        >
-          <LogOut size={16} /> Go to Check Out
-        </Link>
+        <div className={styles.topActions}>
+          <Link
+            href="/front-desk/arrivals"
+            className="btn btn-secondary"
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", textDecoration: "none" }}
+            id="stayin-go-arrivals-link"
+          >
+            <Clock size={15} /> {awaitingCount} Awaiting Check-In
+          </Link>
+          <Link
+            href="/front-desk/check-out"
+            className="btn btn-secondary"
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", textDecoration: "none" }}
+            id="stayin-go-checkout-link"
+          >
+            <LogOut size={15} /> Check Out
+          </Link>
+        </div>
       </div>
 
-      {/* Feedback Banner */}
-      {feedbackMsg && (
-        <div
-          className={styles.feedbackBanner}
-          style={
-            feedbackIsError
-              ? {
-                  backgroundColor: "rgba(220, 38, 38, 0.12)",
-                  borderColor: "rgba(220, 38, 38, 0.35)",
-                  color: "#dc2626",
-                }
-              : undefined
-          }
-          role="status"
-        >
-          <span>{feedbackMsg}</span>
-          <button
-            type="button"
-            onClick={() => setFeedbackMsg("")}
-            style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}
-            aria-label="Dismiss notification"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
-      {/* Horizontal Card: Confirmed Arrivals (Awaiting Check-In) */}
-      <section
-        className={styles.arrivalsHorizontalCard}
-        aria-label="Confirmed arrivals awaiting check-in"
-        id="confirmed-arrivals-horizontal-card"
-      >
-        <div className={styles.arrivalsCardHeader}>
-          <h2 className={styles.arrivalsCardTitle}>
-            <Clock size={18} color="var(--primary-gold)" />
-            Confirmed Arrivals (Awaiting Check-In)
-          </h2>
-          <span className={styles.awaitingCountPill} id="awaiting-arrivals-count-pill">
-            {awaitingArrivals.length} Awaiting Check-In
-          </span>
-        </div>
-
-        {awaitingArrivals.length === 0 ? (
-          <div className={styles.emptyNotice}>
-            No confirmed arrivals waiting for check-in right now.
-          </div>
-        ) : (
-          <div className={styles.arrivalsRowsList}>
-            {awaitingArrivals.map((arrival) => (
-              <div
-                key={arrival.id}
-                className={styles.arrivalRowItem}
-                id={`awaiting-arrival-row-${arrival.booking_reference}`}
-              >
-                <div className={styles.arrivalIdentity}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                    <span className={styles.refBadge}>{arrival.booking_reference}</span>
-                    <strong style={{ color: "var(--text-primary)", fontSize: "0.96rem" }}>
-                      {arrival.guest_name}
-                    </strong>
-                  </div>
-                  <span className={styles.metaText}>
-                    NIC: {arrival.guest_nic} · {arrival.guest_phone}
-                  </span>
-                </div>
-
-                <div className={styles.arrivalMetaGroup}>
-                  <span>
-                    <strong style={{ color: "var(--text-primary)" }}>
-                      From {arrival.check_in} to {arrival.check_out}
-                    </strong>{" "}
-                    ({arrival.nights} {arrival.nights === 1 ? "Night" : "Nights"})
-                  </span>
-                  <span>·</span>
-                  <span>
-                    <strong style={{ color: "var(--text-primary)" }}>
-                      {arrival.room_labels.join(", ")}
-                    </strong>
-                  </span>
-                  <span>·</span>
-                  <span>{arrival.guests_count} Guests</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleConfirmCheckIn(arrival.id)}
-                  className="btn btn-primary"
-                  style={{
-                    padding: "0.48rem 1rem",
-                    fontSize: "0.82rem",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.4rem",
-                    whiteSpace: "nowrap",
-                  }}
-                  id={`confirm-checkin-btn-${arrival.booking_reference}`}
-                >
-                  <CheckCircle2 size={15} /> Confirm Check-In
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Cardless Section Below: Stay-Ins (Currently Occupied Stays) + Total Visitors In-House */}
+      {/* Cardless Section: Currently Occupied Stay-Ins + Total Visitors In-House */}
       <section className={styles.stayInsSection} aria-label="Currently occupied stay-ins">
         <div className={styles.stayInsHeader}>
           <h2 className={styles.stayInsTitle} id="stay-ins-heading">
-            Confirmed &amp; Currently Occupied Stays ({stayIns.length})
+            Currently Occupied Stay-Ins ({stayIns.length})
           </h2>
 
           <span className={styles.totalVisitsBadge} id="total-visitors-in-house-pill">
@@ -194,7 +86,11 @@ export default function ManageCheckInPage() {
 
         {stayIns.length === 0 ? (
           <div className={styles.emptyNotice}>
-            No checked-in guests are currently in-house. Confirm an arrival above to begin a stay.
+            No checked-in guests are currently staying in-house. Confirm an arrival on{" "}
+            <Link href="/front-desk/arrivals" style={{ color: "var(--primary-gold)", fontWeight: 700 }}>
+              Awaiting Check-In
+            </Link>
+            .
           </div>
         ) : (
           <div className={styles.roomsGrid}>
@@ -205,7 +101,7 @@ export default function ManageCheckInPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2 }}
                 className={styles.stayCard}
-                id={`checkin-stay-card-${stay.booking_reference}`}
+                id={`stayin-card-${stay.booking_reference}`}
               >
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem" }}>
                   <div className={styles.cardHeader}>
