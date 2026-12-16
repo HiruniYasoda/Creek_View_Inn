@@ -406,6 +406,7 @@ export default function SingleReservationCheckOutPage() {
             <table className={styles.table}>
               <thead>
                 <tr>
+                  <th>Room</th>
                   <th>Model &amp; Plate</th>
                   <th>Type &amp; Duration</th>
                   <th>Schedule</th>
@@ -416,6 +417,7 @@ export default function SingleReservationCheckOutPage() {
               <tbody>
                 {breakdown.activeVehicles.map((veh) => (
                   <tr key={veh.id}>
+                    <td>{veh.room_label || order.room_labels.join(", ")}</td>
                     <td>
                       <strong>{veh.model_name}</strong> ({veh.vehicle_number})
                     </td>
