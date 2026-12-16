@@ -1,0 +1,390 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+  margin-bottom: 0.35rem;
+  transition: var(--transition);
+}
+
+.backLink:hover {
+  color: var(--primary-gold);
+}
+
+.pageTitle {
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.pageSubtitle {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin: 0.25rem 0 0;
+}
+
+.topActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.refBadge {
+  padding: 0.28rem 0.68rem;
+  border-radius: 6px;
+  background-color: var(--primary-gold-light);
+  border: 1px solid var(--primary-gold-border);
+  color: var(--primary-gold);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.feedbackBanner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.1rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-forest-light);
+  border: 1px solid var(--accent-forest-border);
+  color: var(--accent-forest);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Active Room Selector Bar for Multi-Room Orders */
+.roomSelectorCard {
+  box-sizing: border-box;
+  width: 100%;
+  background-color: #f3f4f6;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.1rem 1.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+:global(.dark) .roomSelectorCard {
+  background-color: #1c2128;
+}
+
+.roomTabsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.roomTabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.48rem 1rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.roomTabBtn:hover {
+  border-color: var(--primary-gold);
+  color: var(--primary-gold);
+}
+
+.roomTabBtnActive {
+  background-color: var(--primary-gold);
+  border-color: var(--primary-gold);
+  color: #ffffff !important;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Shared Section Container */
+.sectionCard {
+  box-sizing: border-box;
+  width: 100%;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 1.75rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* Meal Filter Tabs (Breakfast, Lunch, Dinner, Beverage) */
+.mealTabsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.mealPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mealBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.mealBtn:hover {
+  border-color: var(--primary-gold);
+  color: var(--primary-gold);
+}
+
+.mealBtnActive {
+  background-color: var(--primary-gold);
+  border-color: var(--primary-gold);
+  color: #ffffff !important;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+  text-align: left;
+}
+
+.table th {
+  padding: 0.68rem 0.85rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.72rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.table tr:last-child td {
+  border-bottom: none;
+}
+
+.portionSelect,
+.qtyInput,
+.inputControl {
+  box-sizing: border-box;
+  padding: 0.44rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  outline: none;
+  transition: var(--transition);
+}
+
+.portionSelect:focus,
+.qtyInput:focus,
+.inputControl:focus {
+  border-color: var(--primary-gold);
+  background-color: var(--bg-card);
+}
+
+.qtyInput {
+  width: 68px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.inputControl {
+  width: 100%;
+}
+
+.roomBadgePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-gold-light);
+  border: 1px solid var(--primary-gold-border);
+  color: var(--primary-gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.removeIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  background-color: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.removeIconBtn:hover {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Add Vehicle Form Grid */
+.vehicleFormGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  padding: 1.15rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-secondary);
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.vehicleFooterRow {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+}
+
+/* Running Total & Finish Check-Out Bar */
+.finishStrip {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--primary-gold-border);
+  background-color: var(--primary-gold-light);
+}
+
+:global(.dark) .finishStrip {
+  background-color: rgba(179, 130, 53, 0.14);
+}
+
+.summaryStatsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.35rem;
+}
+
+.summaryBlockLabel {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.summaryBlockValue {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 0.12rem;
+}
+
+.emptyNotice {
+  padding: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+@media (max-width: 900px) {
+  .vehicleFormGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 576px) {
+  .sectionCard {
+    padding: 1.2rem;
+  }
+
+  .vehicleFormGrid {
+    grid-template-columns: 1fr;
+  }
+}
