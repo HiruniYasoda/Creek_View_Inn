@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   BedDouble,
   LogOut,
-  ClipboardList,
+  KeyRound,
   ArrowRight,
   Clock,
   X,
@@ -140,24 +140,24 @@ export default function FrontDeskLanding() {
           </div>
         </div>
 
-        {/* Action 3: Current Reservations & Hold Oversight */}
-        <div className={styles.actionCard} id="action-card-reservations">
+        {/* Action 3: Manage Check-Ins & In-House Stays */}
+        <div className={styles.actionCard} id="action-card-check-in">
           <div>
             <div className={styles.iconBoxSlate}>
-              <ClipboardList size={24} />
+              <KeyRound size={24} />
             </div>
-            <h2 className={styles.actionTitle}>Reservations</h2>
+            <h2 className={styles.actionTitle}>Manage Check-Ins</h2>
             <p className={styles.actionDesc}>
-              Inspect active holds, live timers, NIC/phone payment remarks, competing requests, and confirm stays.
+              Check in arriving confirmed guests and manage currently in-house occupied rooms &amp; requests.
             </p>
           </div>
           <div className={styles.actionFooter}>
             <Link
-              href="/front-desk/reservations"
+              href="/front-desk/check-in"
               className={`btn btn-primary ${styles.actionButton}`}
-              id="landing-reservations-btn"
+              id="landing-manage-checkin-btn"
             >
-              View Reservations ({pendingCount} Pending) <ArrowRight size={16} />
+              Manage Check-Ins ({confirmedCount}) <ArrowRight size={16} />
             </Link>
           </div>
         </div>
