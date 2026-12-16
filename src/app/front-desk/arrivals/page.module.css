@@ -1,0 +1,180 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+  margin-bottom: 0.35rem;
+  transition: var(--transition);
+}
+
+.backLink:hover {
+  color: var(--primary-gold);
+}
+
+.pageTitle {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.pageSubtitle {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin: 0.25rem 0 0;
+}
+
+.feedbackBanner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.1rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-forest-light);
+  border: 1px solid var(--accent-forest-border);
+  color: var(--accent-forest);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.arrivalsCard {
+  box-sizing: border-box;
+  width: 100%;
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--primary-gold-border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.cardTopRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.countPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.9rem;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-gold-light);
+  border: 1px solid var(--primary-gold-border);
+  color: var(--primary-gold);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.searchInput {
+  box-sizing: border-box;
+  padding: 0.48rem 0.85rem 0.48rem 2.2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  min-width: 260px;
+  outline: none;
+  transition: var(--transition);
+}
+
+.searchInput:focus {
+  border-color: var(--primary-gold);
+  background-color: var(--bg-card);
+}
+
+.arrivalsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.arrivalRow {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.2rem;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  transition: var(--transition);
+}
+
+.arrivalRow:hover {
+  border-color: var(--primary-gold);
+  box-shadow: var(--shadow-sm);
+}
+
+.refBadge {
+  display: inline-block;
+  width: fit-content;
+  padding: 0.18rem 0.52rem;
+  border-radius: 5px;
+  background-color: var(--primary-gold-light);
+  border: 1px solid var(--primary-gold-border);
+  color: var(--primary-gold);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.metaText {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.emptyNotice {
+  padding: 2.2rem 1rem;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 576px) {
+  .searchInput {
+    min-width: 100%;
+    width: 100%;
+  }
+}
