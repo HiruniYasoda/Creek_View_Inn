@@ -14,6 +14,7 @@ export const HOTEL_HEADER_INFO = {
 export interface ReservationFinancialSummary {
   roomTotal: number;
   foodTotal: number;
+  additionalTotal: number;
   vehicleTotal: number;
   grandTotal: number;
   completedPaid: number;
@@ -44,7 +45,11 @@ export function computeReservationFinancials(
     (sum, v) => sum + (v.status === "Cancelled" ? 0 : v.total_cost),
     0
   );
-  const grandTotal = roomTotal + foodTotal + vehicleTotal;
+  const additionalTotal = (order.additional_charges ?? []).reduce(
+    (sum, c) => sum + c.amount,
+    0
+  );
+  const grandTotal = roomTotal + foodTotal + additionalTotal + vehicleTotal;
 
   const completedPaid = (order.payment_records ?? [])
     .filter((p) => p.status === "Completed")
@@ -78,6 +83,7 @@ export function computeReservationFinancials(
   return {
     roomTotal,
     foodTotal,
+    additionalTotal,
     vehicleTotal,
     grandTotal,
     completedPaid: effectivePaid,

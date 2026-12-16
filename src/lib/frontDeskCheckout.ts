@@ -1,4 +1,5 @@
 import type {
+  AdditionalChargeItem,
   FoodOrderHistoryItem,
   FrontDeskReservationItem,
   FrontDeskRoomItem,
@@ -19,6 +20,8 @@ export interface RoomCheckoutBreakdown {
   roomFormulaReason: string;
   foodOrders: FoodOrderHistoryItem[];
   foodTotal: number;
+  additionalCharges: AdditionalChargeItem[];
+  additionalTotal: number;
   roomSubtotal: number;
   subtotalReason: string;
 }
@@ -27,6 +30,7 @@ export interface OrderCheckoutBreakdown {
   perRoomBreakdowns: RoomCheckoutBreakdown[];
   roomsTotal: number;
   foodTotal: number;
+  additionalChargesTotal: number;
   activeVehicles: VehicleReservationHistoryItem[];
   vehicleTotal: number;
   chargeableSubtotal: number;
@@ -60,9 +64,10 @@ export function computeCheckoutBreakdown(
 ): OrderCheckoutBreakdown {
   const nights = Math.max(1, order.nights || 1);
   const allFoodOrders = order.food_orders ?? [];
+  const allAdditionalCharges = order.additional_charges ?? [];
   const roomNameSet = new Set(order.room_labels);
 
-  // Build per-room breakdown explaining both nightly math and room-specific food orders
+  // Build per-room breakdown explaining nightly math, food orders, and room additional charges
   const perRoomBreakdowns: RoomCheckoutBreakdown[] = order.room_ids.map((rid, idx) => {
     const matchedRoom = allRooms.find((r) => r.id === rid);
     const roomName = matchedRoom?.name || order.room_labels[idx] || `Room ${idx + 1}`;
@@ -77,15 +82,29 @@ export function computeCheckoutBreakdown(
       return idx === 0 && !roomNameSet.has(f.room_label);
     });
 
+    const attachedAdditional = allAdditionalCharges.filter((c) => {
+      if (c.room_label === roomName) return true;
+      return idx === 0 && !roomNameSet.has(c.room_label);
+    });
+
     const foodTotal = attachedFood.reduce((sum, f) => sum + f.quantity * f.unit_price, 0);
-    const roomSubtotal = roomBaseTotal + foodTotal;
+    const additionalTotal = attachedAdditional.reduce((sum, c) => sum + c.amount, 0);
+    const roomSubtotal = roomBaseTotal + foodTotal + additionalTotal;
 
     const nightLabel = nights === 1 ? "Night" : "Nights";
     const roomFormulaReason = `${nightlyRate.toLocaleString()} LKR / night × ${nights} ${nightLabel} = ${roomBaseTotal.toLocaleString()} LKR`;
-    const subtotalReason =
+    const reasonParts = [
+      `Room Stay (${roomBaseTotal.toLocaleString()} LKR)`,
       foodTotal > 0
-        ? `Room Stay (${roomBaseTotal.toLocaleString()} LKR) + ${attachedFood.length} Food Order(s) (${foodTotal.toLocaleString()} LKR)`
-        : `Room Stay (${roomBaseTotal.toLocaleString()} LKR) + No Food Orders`;
+        ? `${attachedFood.length} Food Order(s) (${foodTotal.toLocaleString()} LKR)`
+        : "No Food Orders",
+    ];
+    if (additionalTotal > 0) {
+      reasonParts.push(
+        `${attachedAdditional.length} Additional Charge(s) (${additionalTotal.toLocaleString()} LKR)`
+      );
+    }
+    const subtotalReason = reasonParts.join(" + ");
 
     return {
       roomId: rid,
@@ -98,6 +117,8 @@ export function computeCheckoutBreakdown(
       roomFormulaReason,
       foodOrders: attachedFood,
       foodTotal,
+      additionalCharges: attachedAdditional,
+      additionalTotal,
       roomSubtotal,
       subtotalReason,
     };
@@ -108,13 +129,18 @@ export function computeCheckoutBreakdown(
       ? perRoomBreakdowns.reduce((sum, r) => sum + r.roomBaseTotal, 0)
       : order.total_price;
   const foodTotal = perRoomBreakdowns.reduce((sum, r) => sum + r.foodTotal, 0);
+  const additionalChargesTotal = perRoomBreakdowns.reduce(
+    (sum, r) => sum + r.additionalTotal,
+    0
+  );
 
   const activeVehicles = (order.vehicle_reservations ?? []).filter(
     (v) => v.status !== "Cancelled"
   );
   const vehicleTotal = activeVehicles.reduce((sum, v) => sum + v.total_cost, 0);
 
-  const chargeableSubtotal = roomsTotal + foodTotal + vehicleTotal;
+  const chargeableSubtotal =
+    roomsTotal + foodTotal + additionalChargesTotal + vehicleTotal;
   const serviceChargePercent = Math.round(serviceChargeRate * 100);
   const serviceChargeAmount = includeServiceCharge
     ? Math.round(chargeableSubtotal * serviceChargeRate)
@@ -155,6 +181,7 @@ export function computeCheckoutBreakdown(
     perRoomBreakdowns,
     roomsTotal,
     foodTotal,
+    additionalChargesTotal,
     activeVehicles,
     vehicleTotal,
     chargeableSubtotal,

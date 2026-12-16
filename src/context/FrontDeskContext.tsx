@@ -68,6 +68,15 @@ interface FrontDeskContextValue {
     }
   ) => ActionResult;
   removeVehicleFromStay: (orderId: string, vehicleId: string) => ActionResult;
+  addAdditionalChargeToStay: (
+    orderId: string,
+    charge: {
+      room_label: string;
+      reference: string;
+      amount: number;
+    }
+  ) => ActionResult;
+  removeAdditionalChargeFromStay: (orderId: string, chargeId: string) => ActionResult;
   updateStayNotes: (orderId: string, notes: string) => ActionResult;
   updateSettings: (next: FrontDeskSettingsPreview) => void;
 }
@@ -671,6 +680,75 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     return { ok: true, message: "Vehicle reservation removed from stay." };
   };
 
+  const addAdditionalChargeToStay = (
+    orderId: string,
+    charge: {
+      room_label: string;
+      reference: string;
+      amount: number;
+    }
+  ): ActionResult => {
+    const cleanRef = charge.reference.trim();
+    if (!cleanRef) {
+      return { ok: false, message: "Please enter a reference for the additional charge." };
+    }
+    if (!Number.isFinite(charge.amount) || charge.amount <= 0) {
+      return { ok: false, message: "Additional price must be greater than 0 LKR." };
+    }
+
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) {
+      return { ok: false, message: "Reservation not found." };
+    }
+
+    const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const nextChargeId = `add-chg-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              additional_charges: [
+                ...(order.additional_charges ?? []),
+                {
+                  id: nextChargeId,
+                  room_label: charge.room_label,
+                  reference: cleanRef,
+                  amount: Math.round(charge.amount),
+                  added_at: nowStamp,
+                },
+              ],
+            }
+          : order
+      )
+    );
+
+    return {
+      ok: true,
+      message: `Added ${Math.round(charge.amount).toLocaleString()} LKR (${cleanRef}) to ${charge.room_label}.`,
+    };
+  };
+
+  const removeAdditionalChargeFromStay = (
+    orderId: string,
+    chargeId: string
+  ): ActionResult => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              additional_charges: (order.additional_charges ?? []).filter(
+                (c) => c.id !== chargeId
+              ),
+            }
+          : order
+      )
+    );
+    return { ok: true, message: "Additional charge removed from stay." };
+  };
+
   const updateStayNotes = (orderId: string, notes: string): ActionResult => {
     setOrders((prev) =>
       prev.map((order) =>
@@ -711,6 +789,8 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         removeFoodOrderFromStay,
         addVehicleToStay,
         removeVehicleFromStay,
+        addAdditionalChargeToStay,
+        removeAdditionalChargeFromStay,
         updateStayNotes,
         updateSettings,
       }}

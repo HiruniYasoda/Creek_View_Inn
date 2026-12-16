@@ -75,6 +75,14 @@ export interface VehicleReservationHistoryItem {
   status: "Completed" | "Active" | "Reserved" | "Cancelled";
 }
 
+export interface AdditionalChargeItem {
+  id: string;
+  room_label: string;
+  reference: string;
+  amount: number;
+  added_at: string;
+}
+
 export interface FoodPortionOption {
   label: string;
   price: number;
@@ -159,6 +167,7 @@ export interface FrontDeskReservationItem {
   payment_records?: PaymentCompletionRecord[];
   food_orders?: FoodOrderHistoryItem[];
   vehicle_reservations?: VehicleReservationHistoryItem[];
+  additional_charges?: AdditionalChargeItem[];
 }
 
 export interface FrontDeskSettingsPreview {
