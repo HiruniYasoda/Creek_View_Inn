@@ -20,6 +20,12 @@
   box-shadow: 0 0 0 3px rgba(197, 168, 128, 0.15);
 }
 
+.triggerCompact {
+  padding: 0.48rem 0.9rem;
+  font-size: 0.84rem;
+  border-radius: var(--radius-sm);
+}
+
 .triggerIcon {
   color: var(--text-secondary);
 }

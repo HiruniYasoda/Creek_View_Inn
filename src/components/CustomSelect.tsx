@@ -16,6 +16,7 @@ interface CustomSelectProps {
   placeholder?: string;
   id?: string;
   name?: string;
+  compact?: boolean;
 }
 
 export default function CustomSelect({
@@ -24,11 +25,16 @@ export default function CustomSelect({
   options,
   placeholder = "Select an option...",
   id,
-  name
+  name,
+  compact = false,
 }: CustomSelectProps) {
   return (
     <Select.Root value={value} onValueChange={onChange} name={name}>
-      <Select.Trigger className={styles.trigger} id={id} aria-label={placeholder}>
+      <Select.Trigger
+        className={`${styles.trigger} ${compact ? styles.triggerCompact : ""}`}
+        id={id}
+        aria-label={placeholder}
+      >
         <Select.Value placeholder={placeholder} />
         <Select.Icon className={styles.triggerIcon}>
           <ChevronDown size={16} />
