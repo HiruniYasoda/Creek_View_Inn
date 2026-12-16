@@ -1,0 +1,449 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+  margin-bottom: 0.35rem;
+  transition: var(--transition);
+}
+
+.backLink:hover {
+  color: var(--primary-gold);
+}
+
+.pageTitle {
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.pageSubtitle {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin: 0.25rem 0 0;
+}
+
+.headerBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.refBadge {
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  background-color: var(--primary-gold-light);
+  border: 1px solid var(--primary-gold-border);
+  color: var(--primary-gold);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.statusConfirmed {
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--radius-full);
+  background-color: var(--accent-forest-light);
+  color: var(--accent-forest);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sectionCard {
+  box-sizing: border-box;
+  width: 100%;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 1.75rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* Already Paid on Confirmation Highlight Pill */
+.paidHighlightPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-full);
+  background-color: rgba(22, 163, 74, 0.12);
+  border: 1px solid rgba(22, 163, 74, 0.3);
+  color: #16a34a;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+/* Per-Room Breakdown Card */
+.roomCalcList {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.roomCalcCard {
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-secondary);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  transition: var(--transition);
+}
+
+.roomCalcCard:hover {
+  border-color: var(--primary-gold);
+  box-shadow: var(--shadow-sm);
+}
+
+.roomCalcHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.roomNameTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.roomMetaSub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
+
+.roomTotalPill {
+  padding: 0.32rem 0.85rem;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-gold-light);
+  border: 1px solid var(--primary-gold-border);
+  color: var(--primary-gold);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+/* Calculation Reason Strip ("Why it was calculated") */
+.formulaBanner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  border: 1px dashed var(--border);
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+}
+
+.roomFooterFormula {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Embedded Tables inside Room / Payment Cards */
+.tableWrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  text-align: left;
+}
+
+.table th {
+  padding: 0.62rem 0.85rem;
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.68rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.table tr:last-child td {
+  border-bottom: none;
+}
+
+.emptyNotice {
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border);
+  background-color: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* Service Charge Interactive Toggle Card */
+.serviceChargeToggleBox {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background-color: #f3f4f6;
+  transition: var(--transition);
+}
+
+:global(.dark) .serviceChargeToggleBox {
+  background-color: #1c2128;
+}
+
+.serviceChargeToggleBoxActive {
+  border-color: var(--primary-gold);
+  background-color: var(--primary-gold-light);
+}
+
+:global(.dark) .serviceChargeToggleBoxActive {
+  background-color: rgba(179, 130, 53, 0.14);
+}
+
+.toggleSwitchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.48rem 0.95rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.toggleSwitchBtnActive {
+  background-color: var(--primary-gold);
+  border-color: var(--primary-gold);
+  color: #ffffff;
+}
+
+.switchTrack {
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background-color: rgba(100, 116, 139, 0.35);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  box-sizing: border-box;
+  transition: var(--transition);
+}
+
+.switchTrackActive {
+  background-color: rgba(255, 255, 255, 0.32);
+  justify-content: flex-end;
+}
+
+.switchThumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: #ffffff;
+}
+
+/* Final Totals & Settlement Controls Grid */
+.settlementGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.totalsLedger {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-secondary);
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ledgerRow {
+  display: grid;
+  grid-template-columns: 1fr 12px auto;
+  align-items: baseline;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.ledgerColon {
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.ledgerValue {
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ledgerDivider {
+  border-top: 1px dashed var(--border);
+  padding-top: 0.65rem;
+  margin-top: 0.2rem;
+}
+
+.netPayableRow {
+  border-top: 1.5px solid var(--border);
+  padding-top: 0.75rem;
+  margin-top: 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.confirmBox {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-secondary);
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.inputControl {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  outline: none;
+  transition: var(--transition);
+}
+
+.inputControl:focus {
+  border-color: var(--primary-gold);
+}
+
+.verifyCheckboxRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.verifyCheckboxRowActive {
+  border-color: var(--accent-forest);
+  background-color: var(--accent-forest-light);
+}
+
+.frozenConfirmBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.successCard {
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--accent-forest-border);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem 2rem;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 900px) {
+  .settlementGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 576px) {
+  .sectionCard {
+    padding: 1.2rem;
+  }
+}
