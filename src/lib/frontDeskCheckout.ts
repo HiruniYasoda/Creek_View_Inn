@@ -134,7 +134,7 @@ export function computeCheckoutBreakdown(
   const alreadyPaidRecords: PaymentCompletionRecord[] =
     completedFromRecords.length > 0
       ? completedFromRecords
-      : order.status === "confirmed" || order.status === "checked_out"
+      : order.status === "confirmed" || order.status === "checked_in" || order.status === "checked_out"
       ? [
           {
             id: `confirm-paid-${order.id}`,

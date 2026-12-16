@@ -20,7 +20,12 @@ export interface FrontDeskRoomItem {
   current_ref?: string;
 }
 
-export type ReservationStatus = "pending" | "confirmed" | "cancelled" | "checked_out";
+export type ReservationStatus =
+  | "pending"
+  | "confirmed"
+  | "checked_in"
+  | "cancelled"
+  | "checked_out";
 
 export interface ManualBookPayload {
   roomIds: string[];
@@ -435,7 +440,7 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     adults_count: 2,
     children_count: 1,
     total_price: 20000,
-    status: "confirmed",
+    status: "checked_in",
     special_requests: "Heater requested in room",
     payment_records: [
       {
@@ -577,7 +582,7 @@ export function findOrderConflicts(
     const roomsOverlap = target.room_ids.some((rid) => other.room_ids.includes(rid));
     if (!roomsOverlap) return;
 
-    if (other.status === "confirmed") {
+    if (other.status === "confirmed" || other.status === "checked_in") {
       confirmedConflicts.push(other);
     } else if (other.status === "pending") {
       competingHolds.push(other);

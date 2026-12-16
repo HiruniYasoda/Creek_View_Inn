@@ -58,7 +58,7 @@ export function computeReservationFinancials(
   const effectivePaid =
     completedPaid > 0
       ? completedPaid
-      : order.status === "confirmed" || order.status === "checked_out"
+      : order.status === "confirmed" || order.status === "checked_in" || order.status === "checked_out"
       ? roomTotal
       : 0;
 

@@ -29,6 +29,7 @@ interface FrontDeskContextValue {
   restoreExpiredOrder: (orderId: string) => ActionResult;
   extendOrderHold: (orderId: string, extraHours?: number) => ActionResult;
   bookManualRoom: (payload: ManualBookPayload) => ActionResult;
+  confirmCheckIn: (orderId: string) => ActionResult;
   checkOutRoom: (roomId: string) => ActionResult;
   checkOutOrder: (orderId: string, settlement: CheckOutSettlementPayload) => ActionResult;
   cancelAllForRoom: (roomId: string) => ActionResult;
@@ -73,11 +74,13 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [settings.hold_duration_hours]);
 
-  // Derive live status of every room directly from active confirmed & pending orders
+  // Derive live status of every room directly from active confirmed, checked-in & pending orders
   const rooms = useMemo<FrontDeskRoomItem[]>(() => {
     return PREVIEW_FRONT_DESK_ROOMS.map((baseRoom) => {
       const confirmedOrder = orders.find(
-        (o) => o.status === "confirmed" && o.room_ids.includes(baseRoom.id)
+        (o) =>
+          (o.status === "confirmed" || o.status === "checked_in") &&
+          o.room_ids.includes(baseRoom.id)
       );
       if (confirmedOrder) {
         return {
@@ -297,12 +300,44 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  // Check in an arriving confirmed reservation into currently in-house stay status
+  const confirmCheckIn = (orderId: string): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Reservation not found." };
+    if (target.status !== "confirmed") {
+      return { ok: false, message: "Only confirmed arrivals can be checked in." };
+    }
+
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              status: "checked_in",
+              check_in_time: order.check_in_time || nowTime,
+            }
+          : order
+      )
+    );
+
+    return {
+      ok: true,
+      message: `${target.guest_name} (${target.booking_reference}) checked in to ${target.room_labels.join(
+        ", "
+      )}.`,
+    };
+  };
+
   // Check out guest from an occupied suite and immediately return it to Available
   const checkOutRoom = (roomId: string): ActionResult => {
     const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
     setOrders((prev) =>
       prev.map((order) => {
-        if (order.status !== "confirmed" || !order.room_ids.includes(roomId)) {
+        if (
+          (order.status !== "confirmed" && order.status !== "checked_in") ||
+          !order.room_ids.includes(roomId)
+        ) {
           return order;
         }
         if (order.room_ids.length <= 1) {
@@ -320,17 +355,17 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
-  // Complete full check-out for a confirmed reservation, recording final settlement & releasing all suites
+  // Complete full check-out for an active stay, recording final settlement & releasing all suites
   const checkOutOrder = (
     orderId: string,
     settlement: CheckOutSettlementPayload
   ): ActionResult => {
     const target = orders.find((o) => o.id === orderId);
     if (!target) {
-      return { ok: false, message: "Confirmed reservation not found." };
+      return { ok: false, message: "Reservation not found." };
     }
-    if (target.status !== "confirmed") {
-      return { ok: false, message: "Only confirmed reservations can be checked out." };
+    if (target.status !== "confirmed" && target.status !== "checked_in") {
+      return { ok: false, message: "Only active confirmed or checked-in stays can be checked out." };
     }
 
     const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
@@ -383,7 +418,9 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
   const cancelAllForRoom = (roomId: string): ActionResult => {
     const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
     const matchingCount = orders.filter(
-      (o) => (o.status === "pending" || o.status === "confirmed") && o.room_ids.includes(roomId)
+      (o) =>
+        (o.status === "pending" || o.status === "confirmed" || o.status === "checked_in") &&
+        o.room_ids.includes(roomId)
     ).length;
 
     if (matchingCount === 0) {
@@ -392,7 +429,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
     setOrders((prev) =>
       prev.map((order) => {
-        if ((order.status === "pending" || order.status === "confirmed") && order.room_ids.includes(roomId)) {
+        if (
+          (order.status === "pending" || order.status === "confirmed" || order.status === "checked_in") &&
+          order.room_ids.includes(roomId)
+        ) {
           return {
             ...order,
             status: "cancelled",
@@ -427,6 +467,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         restoreExpiredOrder,
         extendOrderHold,
         bookManualRoom,
+        confirmCheckIn,
         checkOutRoom,
         checkOutOrder,
         cancelAllForRoom,
