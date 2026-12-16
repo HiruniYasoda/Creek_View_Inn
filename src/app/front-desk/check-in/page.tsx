@@ -140,37 +140,22 @@ export default function StayInManagementPage() {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", gap: "0.5rem" }}>
-                  <Link
-                    href={`/front-desk/reservations/${stay.id}`}
-                    className="btn btn-primary"
-                    style={{
-                      flex: 1,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      textDecoration: "none",
-                      fontSize: "0.82rem",
-                    }}
-                    id={`manage-stay-btn-${stay.booking_reference}`}
-                  >
-                    Manage Stay
-                  </Link>
-                  <Link
-                    href={`/front-desk/check-out/${stay.id}`}
-                    className="btn btn-secondary"
-                    style={{
-                      flex: 1,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      textDecoration: "none",
-                      fontSize: "0.82rem",
-                    }}
-                  >
-                    Check Out
-                  </Link>
-                </div>
+                <Link
+                  href={`/front-desk/check-in/${stay.id}`}
+                  className="btn btn-primary"
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    textDecoration: "none",
+                    fontSize: "0.84rem",
+                  }}
+                  id={`manage-stay-btn-${stay.booking_reference}`}
+                >
+                  Manage Stay
+                </Link>
               </motion.article>
             ))}
           </div>
