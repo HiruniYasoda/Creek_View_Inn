@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   BedDouble,
   LogOut,
@@ -17,7 +17,6 @@ import type {
   FrontDeskRoomItem,
 } from "@/components/front-desk/frontDeskTypes";
 import QuickAvailabilityFilter from "@/components/front-desk/QuickAvailabilityFilter";
-import { CheckOutModal } from "@/components/front-desk/FrontDeskActionModals";
 import {
   RoomDetailsViewModal,
   InspectRoomReservationsModal,
@@ -25,40 +24,21 @@ import {
 import styles from "./landing.module.css";
 
 /**
- * Listens for optional ?action=checkout URL query from the navbar
- * without blocking Next.js static prerendering.
- */
-function QueryActionSync({ onOpenCheckOut }: { onOpenCheckOut: () => void }) {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-
-  useEffect(() => {
-    const action = searchParams.get("action");
-    if (action === "checkout") {
-      onOpenCheckOut();
-      router.replace("/front-desk", { scroll: false });
-    }
-  }, [searchParams, onOpenCheckOut, router]);
-
-  return null;
-}
-
-/**
- * Simple Front Desk Landing Page featuring Book Room (/front-desk/book), Check Out,
- * Reservations link, and a quick date-based room availability filter.
+ * Simple Front Desk Landing Page featuring Book Room (/front-desk/book),
+ * Check Out (/front-desk/check-out), Reservations link, and a quick date-based room availability filter.
  */
 export default function FrontDeskLanding() {
   const router = useRouter();
-  const { rooms, orders, pendingCount, checkOutRoom, cancelAllForRoom } = useFrontDesk();
+  const { rooms, orders, pendingCount, cancelAllForRoom } = useFrontDesk();
 
-  const [checkOutModalOpen, setCheckOutModalOpen] = useState(false);
-  const [focusedRoom, setFocusedRoom] = useState<FrontDeskRoomItem | null>(null);
   const [viewRoomModalTarget, setViewRoomModalTarget] = useState<FrontDeskRoomItem | null>(null);
   const [inspectModalState, setInspectModalState] = useState<{
     room: FrontDeskRoomItem;
     reservations: FrontDeskReservationItem[];
   } | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState("");
+
+  const confirmedCount = orders.filter((o) => o.status === "confirmed").length;
 
   // Navigate to dedicated /front-desk/book page with optional suite & date query prefill
   const navigateToBookPage = (
@@ -74,24 +54,8 @@ export default function FrontDeskLanding() {
     router.push(qs ? `/front-desk/book?${qs}` : "/front-desk/book");
   };
 
-  // Open guest check-out dialog optionally targeting a specific occupied suite
-  const openCheckOut = (room: FrontDeskRoomItem | null = null) => {
-    setFocusedRoom(room);
-    setCheckOutModalOpen(true);
-  };
-
-  // Release occupied suite on check-out & update live availability
-  const handleReleaseRoom = (roomId: string) => {
-    const res = checkOutRoom(roomId);
-    setFeedbackMsg(res.message);
-  };
-
   return (
     <div className={styles.landingWrapper} id="front-desk-landing">
-      {/* Sync URL navbar triggers inside Suspense */}
-      <Suspense fallback={null}>
-        <QueryActionSync onOpenCheckOut={() => openCheckOut(null)} />
-      </Suspense>
 
       {/* Top Welcome & Pending Queue Indicator */}
       <section className={styles.heroStrip} aria-label="Front Desk Overview">
@@ -166,14 +130,13 @@ export default function FrontDeskLanding() {
             </p>
           </div>
           <div className={styles.actionFooter}>
-            <button
-              type="button"
-              onClick={() => openCheckOut(null)}
+            <Link
+              href="/front-desk/check-out"
               className={`btn btn-secondary ${styles.actionButton}`}
               id="landing-check-out-btn"
             >
-              Check Out & Release <ArrowRight size={16} />
-            </button>
+              Check Out ({confirmedCount} Active) <ArrowRight size={16} />
+            </Link>
           </div>
         </div>
 
@@ -211,15 +174,7 @@ export default function FrontDeskLanding() {
         }
       />
 
-      {/* Action & Inspection Modals */}
-      <CheckOutModal
-        isOpen={checkOutModalOpen}
-        rooms={rooms}
-        preselectedRoom={focusedRoom}
-        onClose={() => setCheckOutModalOpen(false)}
-        onPreviewReleaseRoom={handleReleaseRoom}
-      />
-
+      {/* Inspection Modals */}
       <RoomDetailsViewModal
         room={viewRoomModalTarget}
         onClose={() => setViewRoomModalTarget(null)}
