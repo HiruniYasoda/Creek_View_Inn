@@ -9,6 +9,7 @@ import {
   KeyRound,
   ArrowRight,
   Clock,
+  Car,
   X,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
@@ -29,7 +30,7 @@ import styles from "./landing.module.css";
  */
 export default function FrontDeskLanding() {
   const router = useRouter();
-  const { rooms, orders, pendingCount, cancelAllForRoom } = useFrontDesk();
+  const { rooms, orders, pendingCount, awaitingVehicleCount, cancelAllForRoom } = useFrontDesk();
 
   const [viewRoomModalTarget, setViewRoomModalTarget] = useState<FrontDeskRoomItem | null>(null);
   const [inspectModalState, setInspectModalState] = useState<{
@@ -68,7 +69,7 @@ export default function FrontDeskLanding() {
         </p>
       </section>
 
-      {/* Twin Full-Width Golden Queue Pills Positioned Beneath Hero Card */}
+      {/* 3 Priority Golden Queue Pills Ordered Left-to-Right by Usage Frequency */}
       <div className={styles.quickAlertsRow} aria-label="Priority front desk queues">
         <Link
           href="/front-desk/pending-holds"
@@ -90,6 +91,18 @@ export default function FrontDeskLanding() {
           <span className={styles.pendingAlertBtnLabel}>
             <KeyRound size={16} />
             <span>{awaitingCheckInCount} Awaiting Check-In</span>
+          </span>
+          <ArrowRight size={16} />
+        </Link>
+
+        <Link
+          href="/front-desk/vehicles"
+          className={styles.pendingAlertBtn}
+          id="landing-awaiting-vehicles-alert-btn"
+        >
+          <span className={styles.pendingAlertBtnLabel}>
+            <Car size={16} />
+            <span>{awaitingVehicleCount} Vehicle Requests Awaiting</span>
           </span>
           <ArrowRight size={16} />
         </Link>

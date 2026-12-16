@@ -12,6 +12,7 @@ import styles from "./FrontDeskNavbar.module.css";
 const FRONT_DESK_NAV_ITEMS = [
   { label: "Home", href: "/front-desk" },
   { label: "Reservations", href: "/front-desk/reservations" },
+  { label: "Vehicle Reservations", href: "/front-desk/vehicles" },
   { label: "Availability", href: "/front-desk#quick-availability" },
   { label: "Book Room", href: "/front-desk/book" },
   { label: "Check Out", href: "/front-desk/check-out" },
