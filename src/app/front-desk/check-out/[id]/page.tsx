@@ -151,7 +151,7 @@ export default function SingleReservationCheckOutPage() {
     );
   }
 
-  if (order.status !== "confirmed") {
+  if (order.status !== "confirmed" && order.status !== "checked_in") {
     return (
       <div className={styles.wrapper}>
         <Link href="/front-desk/check-out" className={styles.backLink}>
@@ -160,7 +160,7 @@ export default function SingleReservationCheckOutPage() {
         <div className={styles.sectionCard}>
           <h1 className={styles.pageTitle}>Booking {order.booking_reference} Not Active for Check-Out</h1>
           <p className={styles.pageSubtitle}>
-            Current status is <strong>{order.status.replace("_", " ").toUpperCase()}</strong>. Only confirmed reservations can be checked out.
+            Current status is <strong>{order.status.replace("_", " ").toUpperCase()}</strong>. Only active stays can be checked out.
           </p>
           <div style={{ marginTop: "0.5rem" }}>
             <Link href={`/front-desk/reservations/${order.id}`} className="btn btn-secondary" style={{ textDecoration: "none" }}>
@@ -221,7 +221,9 @@ export default function SingleReservationCheckOutPage() {
 
         <div className={styles.headerBadges}>
           <span className={styles.refBadge}>Ref: {order.booking_reference}</span>
-          <span className={styles.statusConfirmed}>Confirmed Stay</span>
+          <span className={styles.statusConfirmed}>
+            {order.status === "checked_in" ? "Checked In · In-House" : "Confirmed Stay"}
+          </span>
         </div>
       </div>
 

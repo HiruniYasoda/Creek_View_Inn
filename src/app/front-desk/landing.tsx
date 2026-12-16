@@ -38,7 +38,9 @@ export default function FrontDeskLanding() {
   } | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState("");
 
-  const confirmedCount = orders.filter((o) => o.status === "confirmed").length;
+  const confirmedCount = orders.filter(
+    (o) => o.status === "confirmed" || o.status === "checked_in"
+  ).length;
 
   // Navigate to dedicated /front-desk/book page with optional suite & date query prefill
   const navigateToBookPage = (

@@ -93,13 +93,13 @@ export default function QuickAvailabilityFilter({
     return rooms.map((room) => {
       const matchedReservations = orders.filter(
         (o) =>
-          (o.status === "pending" || o.status === "confirmed") &&
+          (o.status === "pending" || o.status === "confirmed" || o.status === "checked_in") &&
           o.room_ids.includes(room.id) &&
           reservationMatchesDates(o, checkInDate, checkOutDate)
       );
 
       let dateStatus: RoomLiveStatus = "available";
-      if (matchedReservations.some((o) => o.status === "confirmed")) {
+      if (matchedReservations.some((o) => o.status === "confirmed" || o.status === "checked_in")) {
         dateStatus = "occupied";
       } else if (matchedReservations.some((o) => o.status === "pending")) {
         dateStatus = "pending_hold";

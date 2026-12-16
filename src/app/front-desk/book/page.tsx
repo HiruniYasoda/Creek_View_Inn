@@ -111,7 +111,10 @@ export default function FrontDeskManualBookPage() {
     return rooms.map((room) => {
       const hasRange = Boolean(checkIn && checkOut && checkOut > checkIn);
       const overlappingOrders = orders.filter((o) => {
-        if ((o.status !== "pending" && o.status !== "confirmed") || !o.room_ids.includes(room.id)) {
+        if (
+          (o.status !== "pending" && o.status !== "confirmed" && o.status !== "checked_in") ||
+          !o.room_ids.includes(room.id)
+        ) {
           return false;
         }
         if (hasRange) {
@@ -124,7 +127,7 @@ export default function FrontDeskManualBookPage() {
       });
 
       let dateStatus: RoomLiveStatus = "available";
-      if (overlappingOrders.some((o) => o.status === "confirmed")) {
+      if (overlappingOrders.some((o) => o.status === "confirmed" || o.status === "checked_in")) {
         dateStatus = "occupied";
       } else if (overlappingOrders.some((o) => o.status === "pending")) {
         dateStatus = "pending_hold";

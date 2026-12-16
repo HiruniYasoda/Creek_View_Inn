@@ -112,7 +112,7 @@ export default function ReservationFullReportPage() {
   )}`;
 
   const statusBadgeClass =
-    order.status === "confirmed"
+    order.status === "confirmed" || order.status === "checked_in"
       ? styles.statusConfirmed
       : order.status === "pending"
       ? styles.statusPending
@@ -164,7 +164,7 @@ export default function ReservationFullReportPage() {
             </>
           )}
 
-          {order.status === "confirmed" && (
+          {(order.status === "confirmed" || order.status === "checked_in") && (
             <button
               type="button"
               onClick={handleCancelOrder}

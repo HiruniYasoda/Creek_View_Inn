@@ -50,12 +50,14 @@ export default function FrontDeskReservationsPage() {
   const stats = useMemo(() => {
     const pending = orders.filter((r) => r.status === "pending");
     const confirmed = orders.filter((r) => r.status === "confirmed");
+    const checkedIn = orders.filter((r) => r.status === "checked_in");
     const cancelled = orders.filter((r) => r.status === "cancelled");
     const checkedOut = orders.filter((r) => r.status === "checked_out");
     return {
       total: orders.length,
       pendingCount: pending.length,
       confirmedCount: confirmed.length,
+      checkedInCount: checkedIn.length,
       cancelledCount: cancelled.length,
       checkedOutCount: checkedOut.length,
     };
@@ -165,8 +167,10 @@ export default function FrontDeskReservationsPage() {
           <div className={styles.statValue}>{stats.total}</div>
         </div>
         <div className={styles.statCard}>
-          <div className={styles.statLabel}>Confirmed</div>
-          <div className={styles.statValue} style={{ color: "#16a34a" }}>{stats.confirmedCount}</div>
+          <div className={styles.statLabel}>Confirmed &amp; In-House</div>
+          <div className={styles.statValue} style={{ color: "#16a34a" }}>
+            {stats.confirmedCount + stats.checkedInCount}
+          </div>
         </div>
         <div className={styles.statCard}>
           <div className={styles.statLabel}>Pending Holds</div>
@@ -213,6 +217,14 @@ export default function FrontDeskReservationsPage() {
               id="res-tab-confirmed"
             >
               <CheckCircle2 size={13} /> Confirmed ({stats.confirmedCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("checked_in")}
+              className={`${styles.tabBtn} ${statusFilter === "checked_in" ? styles.tabBtnActive : ""}`}
+              id="res-tab-checked-in"
+            >
+              <CheckCircle2 size={13} /> Checked In ({stats.checkedInCount})
             </button>
             <button
               type="button"
@@ -447,6 +459,7 @@ export default function FrontDeskReservationsPage() {
                       <td>
                         {item.status === "pending" && <span className={styles.statusPending}>Pending</span>}
                         {item.status === "confirmed" && <span className={styles.statusConfirmed}>Confirmed</span>}
+                        {item.status === "checked_in" && <span className={styles.statusConfirmed}>Checked In</span>}
                         {item.status === "cancelled" && <span className={styles.statusCancelled}>Cancelled</span>}
                         {item.status === "checked_out" && (
                           <span className={styles.statusCheckedOut}>Checked Out</span>

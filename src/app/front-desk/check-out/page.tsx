@@ -24,9 +24,9 @@ export default function FrontDeskCheckOutListPage() {
   const { orders, rooms } = useFrontDesk();
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Display only currently Confirmed reservations eligible for Check-Out
+  // Display all active Confirmed or Checked-In stays eligible for Check-Out
   const confirmedOrders = useMemo(
-    () => orders.filter((o) => o.status === "confirmed"),
+    () => orders.filter((o) => o.status === "confirmed" || o.status === "checked_in"),
     [orders]
   );
 
@@ -152,7 +152,8 @@ export default function FrontDeskCheckOutListPage() {
                         </div>
                       </div>
                       <span className={styles.confirmedBadge}>
-                        <CheckCircle2 size={12} /> Confirmed
+                        <CheckCircle2 size={12} />{" "}
+                        {order.status === "checked_in" ? "Checked In" : "Confirmed"}
                       </span>
                     </div>
 
