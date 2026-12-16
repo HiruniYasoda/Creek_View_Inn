@@ -434,7 +434,7 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guests_count: 3,
     adults_count: 2,
     children_count: 1,
-    total_price: 25000,
+    total_price: 20000,
     status: "confirmed",
     special_requests: "Heater requested in room",
     payment_records: [
@@ -445,15 +445,6 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
         reference_no: "885120987V",
         amount: 20000,
         verified_by: "Front Desk Officer",
-        status: "Completed",
-      },
-      {
-        id: "pay-4b",
-        paid_at: "2026-12-02 20:15",
-        method: "Cash at Front Desk",
-        reference_no: "RCP-7910-02",
-        amount: 9600,
-        verified_by: "Duty Manager",
         status: "Completed",
       },
     ],
@@ -522,7 +513,7 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
     guests_count: 4,
     adults_count: 4,
     children_count: 0,
-    total_price: 13000,
+    total_price: 8000,
     status: "confirmed",
     payment_records: [
       {
@@ -530,7 +521,7 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
         paid_at: "2026-12-01 14:15",
         method: "Card Terminal (Visa)",
         reference_no: "AUTH-810499",
-        amount: 16200,
+        amount: 8000,
         verified_by: "Front Desk Officer",
         status: "Completed",
       },
