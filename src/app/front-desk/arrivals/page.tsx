@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   KeyRound,
+  Pencil,
   Search,
   Users,
   X,
@@ -168,22 +169,46 @@ export default function AwaitingArrivalsPage() {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleConfirmArrival(arrival.id)}
-                  className="btn btn-primary"
-                  style={{
-                    padding: "0.52rem 1.05rem",
-                    fontSize: "0.84rem",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.4rem",
-                    whiteSpace: "nowrap",
-                  }}
-                  id={`arrivals-confirm-btn-${arrival.booking_reference}`}
-                >
-                  <CheckCircle2 size={15} /> Confirm Check-In
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFeedbackIsError(false);
+                      setFeedbackMsg(
+                        `Ready to edit ${arrival.booking_reference} (${arrival.guest_name}).`
+                      );
+                    }}
+                    className="btn btn-secondary"
+                    style={{
+                      padding: "0.52rem 1rem",
+                      fontSize: "0.84rem",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.4rem",
+                      whiteSpace: "nowrap",
+                    }}
+                    id={`arrivals-edit-btn-${arrival.booking_reference}`}
+                  >
+                    <Pencil size={15} /> Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmArrival(arrival.id)}
+                    className="btn btn-primary"
+                    style={{
+                      padding: "0.52rem 1.05rem",
+                      fontSize: "0.84rem",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.4rem",
+                      whiteSpace: "nowrap",
+                    }}
+                    id={`arrivals-confirm-btn-${arrival.booking_reference}`}
+                  >
+                    <CheckCircle2 size={15} /> Confirm Check-In
+                  </button>
+                </div>
               </motion.article>
             ))}
           </div>

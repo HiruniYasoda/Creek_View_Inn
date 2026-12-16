@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -9,7 +9,9 @@ import {
   Clock,
   KeyRound,
   LogOut,
+  Pencil,
   Users,
+  X,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import styles from "./page.module.css";
@@ -21,6 +23,7 @@ import styles from "./page.module.css";
  */
 export default function StayInManagementPage() {
   const { orders } = useFrontDesk();
+  const [feedbackMsg, setFeedbackMsg] = useState("");
 
   const awaitingCount = useMemo(
     () => orders.filter((o) => o.status === "confirmed").length,
@@ -70,6 +73,36 @@ export default function StayInManagementPage() {
           </Link>
         </div>
       </div>
+
+      {/* Feedback Banner */}
+      {feedbackMsg && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "0.75rem",
+            padding: "0.75rem 1rem",
+            borderRadius: "var(--radius-sm)",
+            backgroundColor: "var(--primary-gold-light)",
+            border: "1px solid var(--primary-gold-border)",
+            color: "var(--primary-gold)",
+            fontSize: "0.86rem",
+            fontWeight: 600,
+          }}
+          role="status"
+        >
+          <span>{feedbackMsg}</span>
+          <button
+            type="button"
+            onClick={() => setFeedbackMsg("")}
+            style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}
+            aria-label="Dismiss message"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       {/* Cardless Section: Currently Occupied Stay-Ins + Total Visitors In-House */}
       <section className={styles.stayInsSection} aria-label="Currently occupied stay-ins">
@@ -140,22 +173,46 @@ export default function StayInManagementPage() {
                   </div>
                 </div>
 
-                <Link
-                  href={`/front-desk/check-in/${stay.id}`}
-                  className="btn btn-primary"
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    textDecoration: "none",
-                    fontSize: "0.84rem",
-                  }}
-                  id={`manage-stay-btn-${stay.booking_reference}`}
-                >
-                  Manage Stay
-                </Link>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                  <Link
+                    href={`/front-desk/check-in/${stay.id}`}
+                    className="btn btn-primary"
+                    style={{
+                      flex: 1,
+                      boxSizing: "border-box",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      textDecoration: "none",
+                      fontSize: "0.84rem",
+                    }}
+                    id={`manage-stay-btn-${stay.booking_reference}`}
+                  >
+                    Manage Stay
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFeedbackMsg(
+                        `Ready to edit ${stay.booking_reference} (${stay.guest_name}).`
+                      )
+                    }
+                    className="btn btn-secondary"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "0.35rem",
+                      padding: "0.52rem 0.95rem",
+                      fontSize: "0.84rem",
+                      whiteSpace: "nowrap",
+                    }}
+                    id={`stayin-edit-btn-${stay.booking_reference}`}
+                  >
+                    <Pencil size={14} /> Edit
+                  </button>
+                </div>
               </motion.article>
             ))}
           </div>
