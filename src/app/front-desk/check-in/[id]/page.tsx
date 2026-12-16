@@ -15,6 +15,7 @@ import {
   StickyNote,
   Trash2,
   Utensils,
+  X,
 } from "lucide-react";
 import CustomSelect from "@/components/CustomSelect";
 import { useFrontDesk } from "@/context/FrontDeskContext";
@@ -53,6 +54,12 @@ interface RoomStayCardProps {
     room_label: string;
   }) => void;
   onRemoveVehicle: (vehicleId: string) => void;
+  onAddAdditionalCharge: (charge: {
+    room_label: string;
+    reference: string;
+    amount: number;
+  }) => void;
+  onRemoveAdditionalCharge: (chargeId: string) => void;
 }
 
 /**
@@ -68,6 +75,8 @@ function RoomStayManagementCard({
   onRemoveFood,
   onAddVehicle,
   onRemoveVehicle,
+  onAddAdditionalCharge,
+  onRemoveAdditionalCharge,
 }: RoomStayCardProps) {
   const [mealTab, setMealTab] = useState<MenuMealTab>("Dinner");
   const [portionIndexByItem, setPortionIndexByItem] = useState<Record<string, number>>({});
@@ -82,6 +91,12 @@ function RoomStayManagementCard({
   const [withDriver, setWithDriver] = useState(true);
   const [pickupAt, setPickupAt] = useState("");
   const [returnAt, setReturnAt] = useState("");
+
+  // Per-room Additional Price modal state
+  const [showAdditionalModal, setShowAdditionalModal] = useState(false);
+  const [additionalRef, setAdditionalRef] = useState("");
+  const [additionalAmount, setAdditionalAmount] = useState("");
+  const [additionalError, setAdditionalError] = useState("");
 
   const filteredMenuItems = useMemo(
     () => PREVIEW_MENU_CATALOG.filter((item) => item.meal_category === mealTab),
@@ -101,6 +116,42 @@ function RoomStayManagementCard({
       ),
     [order.vehicle_reservations, roomLabel, isFirstRoom]
   );
+
+  const roomAdditionalCharges = useMemo(
+    () =>
+      (order.additional_charges ?? []).filter((c) =>
+        c.room_label ? c.room_label === roomLabel : isFirstRoom
+      ),
+    [order.additional_charges, roomLabel, isFirstRoom]
+  );
+
+  const openAdditionalModal = () => {
+    setAdditionalRef("");
+    setAdditionalAmount("");
+    setAdditionalError("");
+    setShowAdditionalModal(true);
+  };
+
+  const handleSaveAdditionalCharge = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanRef = additionalRef.trim();
+    const numericAmount = Number(additionalAmount);
+    if (!cleanRef) {
+      setAdditionalError("Please enter the reference of changes.");
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setAdditionalError("Please enter a valid price greater than 0 LKR.");
+      return;
+    }
+
+    onAddAdditionalCharge({
+      room_label: roomLabel,
+      reference: cleanRef,
+      amount: numericAmount,
+    });
+    setShowAdditionalModal(false);
+  };
 
   const chosenFleetVehicle =
     PREVIEW_FLEET_VEHICLES.find((v) => v.id === selectedVehicleId) ||
@@ -545,7 +596,175 @@ function RoomStayManagementCard({
             </div>
           )}
         </div>
+
+        {/* Left Golden Button to Add Additional Price */}
+        <div className={styles.additionalActionRow}>
+          <button
+            type="button"
+            onClick={openAdditionalModal}
+            className="btn btn-primary"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.4rem",
+              padding: "0.52rem 1.05rem",
+              fontSize: "0.84rem",
+            }}
+            id={`${roomSlug}-add-additional-price-btn`}
+          >
+            <Plus size={15} /> Add Additional Price
+          </button>
+        </div>
+
+        {/* Saved Room Additional Charges List */}
+        {roomAdditionalCharges.length > 0 && (
+          <div style={{ marginTop: "0.75rem" }}>
+            <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)" }}>
+              Additional Charges ({roomAdditionalCharges.length})
+            </h4>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Reference of Changes</th>
+                    <th>Price</th>
+                    <th>Added At</th>
+                    <th>Remove</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {roomAdditionalCharges.map((chg) => (
+                    <tr key={chg.id}>
+                      <td>
+                        <strong>{chg.reference}</strong>
+                      </td>
+                      <td style={{ whiteSpace: "nowrap", fontWeight: 700, color: "var(--primary-gold)" }}>
+                        {chg.amount.toLocaleString()} LKR
+                      </td>
+                      <td style={{ whiteSpace: "nowrap", fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                        {chg.added_at}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveAdditionalCharge(chg.id)}
+                          className={styles.removeIconBtn}
+                          title="Remove additional charge"
+                          aria-label={`Remove ${chg.reference}`}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Add Additional Price Popup Modal */}
+      {showAdditionalModal && (
+        <div
+          className={styles.modalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${roomSlug}-additional-modal-title`}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className={styles.modalCard}
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3 id={`${roomSlug}-additional-modal-title`} className={styles.modalTitle}>
+                  Add Additional Price · {roomLabel}
+                </h3>
+                <p className={styles.modalSubtitle}>
+                  Record extra charges or modifications for this suite before check-out.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdditionalModal(false)}
+                className={styles.modalCloseBtn}
+                aria-label="Close modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAdditionalCharge} style={{ display: "flex", flexDirection: "column", gap: "0.95rem" }}>
+              {additionalError && (
+                <div className={styles.modalError} role="alert">
+                  {additionalError}
+                </div>
+              )}
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor={`${roomSlug}-additional-ref`} className="form-label">
+                  Reference of Changes
+                </label>
+                <input
+                  id={`${roomSlug}-additional-ref`}
+                  type="text"
+                  value={additionalRef}
+                  onChange={(e) => {
+                    setAdditionalRef(e.target.value);
+                    if (additionalError) setAdditionalError("");
+                  }}
+                  placeholder="e.g., Extra mattress, Mini bar, Room damage, Late checkout"
+                  className={styles.inputControl}
+                  style={{ width: "100%", boxSizing: "border-box" }}
+                  autoFocus
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor={`${roomSlug}-additional-amount`} className="form-label">
+                  Price (LKR)
+                </label>
+                <input
+                  id={`${roomSlug}-additional-amount`}
+                  type="number"
+                  min={1}
+                  step="any"
+                  value={additionalAmount}
+                  onChange={(e) => {
+                    setAdditionalAmount(e.target.value);
+                    if (additionalError) setAdditionalError("");
+                  }}
+                  placeholder="e.g., 2500"
+                  className={styles.inputControl}
+                  style={{ width: "100%", boxSizing: "border-box" }}
+                />
+              </div>
+
+              <div className={styles.modalActions}>
+                <button
+                  type="button"
+                  onClick={() => setShowAdditionalModal(false)}
+                  className="btn btn-secondary"
+                  style={{ padding: "0.52rem 1.05rem", fontSize: "0.84rem" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ padding: "0.52rem 1.25rem", fontSize: "0.84rem" }}
+                  id={`${roomSlug}-additional-save-btn`}
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
     </motion.section>
   );
 }
@@ -564,6 +783,8 @@ export default function ManageSingleStayPage() {
     removeFoodOrderFromStay,
     addVehicleToStay,
     removeVehicleFromStay,
+    addAdditionalChargeToStay,
+    removeAdditionalChargeFromStay,
     updateStayNotes,
   } = useFrontDesk();
 
@@ -671,6 +892,14 @@ export default function ManageSingleStayPage() {
             const res = removeVehicleFromStay(order.id, vehId);
             setFeedbackMsg(res.message);
           }}
+          onAddAdditionalCharge={(charge) => {
+            const res = addAdditionalChargeToStay(order.id, charge);
+            setFeedbackMsg(res.message);
+          }}
+          onRemoveAdditionalCharge={(chargeId) => {
+            const res = removeAdditionalChargeFromStay(order.id, chargeId);
+            setFeedbackMsg(res.message);
+          }}
         />
       ))}
 
@@ -722,6 +951,12 @@ export default function ManageSingleStayPage() {
               <div className={styles.summaryBlockLabel}>Vehicle Rentals</div>
               <div className={styles.summaryBlockValue}>
                 {liveBreakdown.vehicleTotal.toLocaleString()} LKR
+              </div>
+            </div>
+            <div>
+              <div className={styles.summaryBlockLabel}>Additional Charges</div>
+              <div className={styles.summaryBlockValue}>
+                {liveBreakdown.additionalChargesTotal.toLocaleString()} LKR
               </div>
             </div>
             <div>
