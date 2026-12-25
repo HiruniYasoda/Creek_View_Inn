@@ -1,0 +1,85 @@
+"use client";
+
+import { useState } from "react";
+import { Database, RefreshCw, X } from "lucide-react";
+import { useFrontDesk } from "@/context/FrontDeskContext";
+
+/**
+ * Non-blocking banner displayed only when Front Desk tables from
+ * supabase_front_desk_migration.sql are missing in the connected Supabase project.
+ */
+export default function FrontDeskDbBanner() {
+  const { dbReady, isHydrating, migrationMissingTables, refreshFromServer } = useFrontDesk();
+  const [dismissed, setDismissed] = useState(false);
+
+  if (isHydrating || dbReady || dismissed || migrationMissingTables.length === 0) {
+    return null;
+  }
+
+  return (
+    <div
+      style={{
+        backgroundColor: "rgba(217, 119, 6, 0.1)",
+        borderBottom: "1px solid rgba(217, 119, 6, 0.32)",
+        padding: "0.65rem 1.25rem",
+        fontSize: "0.84rem",
+        color: "var(--text-primary)",
+      }}
+      role="status"
+      id="front-desk-db-migration-banner"
+    >
+      <div
+        style={{
+          maxWidth: "var(--max-width)",
+          margin: "0 auto",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "0.75rem",
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", flexWrap: "wrap" }}>
+          <Database size={16} color="#d97706" />
+          <span>
+            <strong>Preview Mode Active:</strong> Live DB tables missing (
+            <code>{migrationMissingTables.join(", ")}</code>). Run{" "}
+            <code>supabase_front_desk_migration.sql</code> in Supabase SQL Editor to enable full
+            persistence.
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <button
+            type="button"
+            onClick={() => void refreshFromServer()}
+            className="btn btn-secondary"
+            style={{
+              padding: "0.3rem 0.7rem",
+              fontSize: "0.78rem",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.35rem",
+            }}
+          >
+            <RefreshCw size={13} /> Retry Sync
+          </button>
+          <button
+            type="button"
+            onClick={() => setDismissed(true)}
+            aria-label="Dismiss migration notice"
+            style={{
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              color: "var(--text-muted)",
+              display: "inline-flex",
+              padding: "0.2rem",
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

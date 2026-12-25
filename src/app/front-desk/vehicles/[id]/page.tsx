@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import CustomSelect from "@/components/CustomSelect";
 import { useFrontDesk } from "@/context/FrontDeskContext";
-import { PREVIEW_FLEET_VEHICLES } from "@/components/front-desk/frontDeskTypes";
 import PaymentPromptModal from "@/components/front-desk/PaymentPromptModal";
 import styles from "./page.module.css";
 
@@ -33,6 +32,7 @@ export default function EditVehicleReservationPage() {
   const router = useRouter();
   const {
     vehicleRequests,
+    fleetVehicles,
     verifyVehicleNic,
     updateVehicleRequest,
     confirmVehicleRequest,
@@ -76,11 +76,11 @@ export default function EditVehicleReservationPage() {
   const customerPhone = phoneDraft ?? req.customer_phone;
   const customerNic = nicDraft ?? req.customer_nic;
   const matchedFleet =
-    PREVIEW_FLEET_VEHICLES.find((v) => v.vehicle_number === req.vehicle_number) ||
-    PREVIEW_FLEET_VEHICLES[0];
+    fleetVehicles.find((v) => v.vehicle_number === req.vehicle_number) ||
+    fleetVehicles[0];
   const selectedVehicleId = vehicleIdDraft ?? matchedFleet.id;
   const chosenFleet =
-    PREVIEW_FLEET_VEHICLES.find((v) => v.id === selectedVehicleId) || matchedFleet;
+    fleetVehicles.find((v) => v.id === selectedVehicleId) || matchedFleet;
 
   const rentalType = basisDraft ?? req.rental_type;
   const parsedExistingDuration = Math.max(1, parseInt(req.duration_label, 10) || 1);
@@ -305,7 +305,7 @@ export default function EditVehicleReservationPage() {
         </div>
 
         <div className={styles.fleetGrid}>
-          {PREVIEW_FLEET_VEHICLES.map((fleet) => {
+          {fleetVehicles.map((fleet) => {
             const isSelected = fleet.id === chosenFleet.id;
             return (
               <div

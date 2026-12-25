@@ -20,8 +20,7 @@ import {
 import CustomSelect from "@/components/CustomSelect";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import {
-  PREVIEW_FLEET_VEHICLES,
-  PREVIEW_MENU_CATALOG,
+  type FrontDeskMenuCatalogItem,
   type FrontDeskReservationItem,
 } from "@/components/front-desk/frontDeskTypes";
 import { computeCheckoutBreakdown } from "@/lib/frontDeskCheckout";
@@ -78,13 +77,14 @@ function RoomStayManagementCard({
   onAddAdditionalCharge,
   onRemoveAdditionalCharge,
 }: RoomStayCardProps) {
+  const { menuCatalog, fleetVehicles } = useFrontDesk();
   const [mealTab, setMealTab] = useState<MenuMealTab>("Dinner");
   const [portionIndexByItem, setPortionIndexByItem] = useState<Record<string, number>>({});
   const [qtyByItem, setQtyByItem] = useState<Record<string, number>>({});
 
   // Per-room vehicle add-on form state
   const [selectedVehicleId, setSelectedVehicleId] = useState(
-    PREVIEW_FLEET_VEHICLES[0]?.id || ""
+    fleetVehicles[0]?.id || ""
   );
   const [rentalType, setRentalType] = useState<"Hourly" | "Daily">("Daily");
   const [durationCount, setDurationCount] = useState(1);
@@ -102,8 +102,8 @@ function RoomStayManagementCard({
   const [additionalError, setAdditionalError] = useState("");
 
   const filteredMenuItems = useMemo(
-    () => PREVIEW_MENU_CATALOG.filter((item) => item.meal_category === mealTab),
-    [mealTab]
+    () => menuCatalog.filter((item) => item.meal_category === mealTab),
+    [menuCatalog, mealTab]
   );
 
   // Scope food & vehicle lists strictly to this Room Card
@@ -157,8 +157,8 @@ function RoomStayManagementCard({
   };
 
   const chosenFleetVehicle =
-    PREVIEW_FLEET_VEHICLES.find((v) => v.id === selectedVehicleId) ||
-    PREVIEW_FLEET_VEHICLES[0];
+    fleetVehicles.find((v) => v.id === selectedVehicleId) ||
+    fleetVehicles[0];
 
   const safeDuration = Math.max(1, durationCount || 1);
   const baseVehicleCost =
@@ -173,7 +173,7 @@ function RoomStayManagementCard({
       : 0;
   const estimatedVehicleTotal = baseVehicleCost + driverFeeTotal;
 
-  const handleAddMenuFood = (menuItem: (typeof PREVIEW_MENU_CATALOG)[number]) => {
+  const handleAddMenuFood = (menuItem: FrontDeskMenuCatalogItem) => {
     const pIdx = portionIndexByItem[menuItem.id] ?? 0;
     const chosenPortion = menuItem.portions[pIdx] || menuItem.portions[0];
     const quantity = Math.max(1, qtyByItem[menuItem.id] ?? 1);
@@ -661,7 +661,7 @@ function RoomStayManagementCard({
                   id={`${roomSlug}-veh-select`}
                   value={selectedVehicleId}
                   onChange={(val) => setSelectedVehicleId(val)}
-                  options={PREVIEW_FLEET_VEHICLES.map((v) => ({
+                  options={fleetVehicles.map((v) => ({
                     value: v.id,
                     label: `${v.model_name} (${v.vehicle_number})`,
                   }))}

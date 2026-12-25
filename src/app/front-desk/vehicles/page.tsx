@@ -22,7 +22,6 @@ import {
 import CustomSelect from "@/components/CustomSelect";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import {
-  PREVIEW_FLEET_VEHICLES,
   type FrontDeskVehicleRequestItem,
   type VehicleRequestQueueStatus,
 } from "@/components/front-desk/frontDeskTypes";
@@ -46,6 +45,7 @@ export default function FrontDeskVehiclesPage() {
   const {
     orders,
     vehicleRequests,
+    fleetVehicles,
     confirmVehicleRequest,
     dispatchVehicleRequest,
     completeVehicleRequest,
@@ -77,7 +77,7 @@ export default function FrontDeskVehiclesPage() {
   const [bookName, setBookName] = useState("");
   const [bookNic, setBookNic] = useState("");
   const [bookPhone, setBookPhone] = useState("");
-  const [bookVehicleId, setBookVehicleId] = useState(PREVIEW_FLEET_VEHICLES[0]?.id || "");
+  const [bookVehicleId, setBookVehicleId] = useState(fleetVehicles[0]?.id || "");
   const [bookBasis, setBookBasis] = useState<"DAILY" | "HOURLY">("DAILY");
   const [bookDuration, setBookDuration] = useState(1);
   const [bookWithDriver, setBookWithDriver] = useState(true);
@@ -167,7 +167,7 @@ export default function FrontDeskVehiclesPage() {
 
   // Book Vehicle modal live pricing
   const chosenFleet =
-    PREVIEW_FLEET_VEHICLES.find((v) => v.id === bookVehicleId) || PREVIEW_FLEET_VEHICLES[0];
+    fleetVehicles.find((v) => v.id === bookVehicleId) || fleetVehicles[0];
   const safeDuration = Math.max(1, bookDuration || 1);
   const baseVehicleCost =
     bookBasis === "DAILY"
@@ -187,7 +187,7 @@ export default function FrontDeskVehiclesPage() {
     setBookName("");
     setBookNic("");
     setBookPhone("");
-    setBookVehicleId(PREVIEW_FLEET_VEHICLES[0]?.id || "");
+    setBookVehicleId(fleetVehicles[0]?.id || "");
     setBookBasis("DAILY");
     setBookDuration(1);
     setBookWithDriver(true);
@@ -722,7 +722,7 @@ export default function FrontDeskVehiclesPage() {
                   id="book-veh-fleet"
                   value={bookVehicleId}
                   onChange={setBookVehicleId}
-                  options={PREVIEW_FLEET_VEHICLES.map((v) => ({
+                  options={fleetVehicles.map((v) => ({
                     value: v.id,
                     label: `${v.model_name} (${v.vehicle_number})`,
                   }))}

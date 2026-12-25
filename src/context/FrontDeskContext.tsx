@@ -1,13 +1,26 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { supabase } from "@/lib/supabase";
 import {
   DEFAULT_FRONT_DESK_SETTINGS,
+  PREVIEW_FLEET_VEHICLES,
   PREVIEW_FRONT_DESK_ROOMS,
+  PREVIEW_MENU_CATALOG,
   PREVIEW_RESERVATIONS,
   PREVIEW_VEHICLE_REQUESTS,
   findOrderConflicts,
   type CreateVehicleRequestPayload,
+  type FrontDeskFleetVehicleItem,
+  type FrontDeskMenuCatalogItem,
   type FrontDeskNotificationItem,
   type FrontDeskReservationItem,
   type FrontDeskRoomItem,
@@ -27,7 +40,13 @@ interface FrontDeskContextValue {
   orders: FrontDeskReservationItem[];
   rooms: FrontDeskRoomItem[];
   vehicleRequests: FrontDeskVehicleRequestItem[];
+  menuCatalog: FrontDeskMenuCatalogItem[];
+  fleetVehicles: FrontDeskFleetVehicleItem[];
   settings: FrontDeskSettingsPreview;
+  dbReady: boolean;
+  isHydrating: boolean;
+  migrationMissingTables: string[];
+  refreshFromServer: () => Promise<void>;
   pendingCount: number;
   awaitingVehicleCount: number;
   confirmOrder: (
@@ -170,21 +189,179 @@ const INITIAL_PREVIEW_NOTIFICATIONS: FrontDeskNotificationItem[] = [
 ];
 
 export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
+  const [baseRooms, setBaseRooms] = useState<FrontDeskRoomItem[]>(PREVIEW_FRONT_DESK_ROOMS);
   const [orders, setOrders] = useState<FrontDeskReservationItem[]>(PREVIEW_RESERVATIONS);
   const [vehicleRequests, setVehicleRequests] =
     useState<FrontDeskVehicleRequestItem[]>(PREVIEW_VEHICLE_REQUESTS);
+  const [menuCatalog, setMenuCatalog] = useState<FrontDeskMenuCatalogItem[]>(PREVIEW_MENU_CATALOG);
+  const [fleetVehicles, setFleetVehicles] =
+    useState<FrontDeskFleetVehicleItem[]>(PREVIEW_FLEET_VEHICLES);
   const [settings, setSettings] = useState<FrontDeskSettingsPreview>(DEFAULT_FRONT_DESK_SETTINGS);
+  const [dbReady, setDbReady] = useState<boolean>(false);
+  const [isHydrating, setIsHydrating] = useState<boolean>(true);
+  const [migrationMissingTables, setMigrationMissingTables] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<FrontDeskNotificationItem[]>(
     INITIAL_PREVIEW_NOTIFICATIONS
   );
   const [activeToast, setActiveToast] = useState<FrontDeskNotificationItem | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dbReadyRef = useRef<boolean>(false);
+  const realtimeRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    dbReadyRef.current = dbReady;
+  }, [dbReady]);
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (realtimeRefreshTimerRef.current) clearTimeout(realtimeRefreshTimerRef.current);
     };
   }, []);
+
+  const refreshFromServer = useCallback(async () => {
+    try {
+      const res = await fetch("/api/front-desk/bootstrap", {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setIsHydrating(false);
+        return;
+      }
+      const data = await res.json();
+      if (!data?.ok) {
+        setIsHydrating(false);
+        return;
+      }
+
+      if (Array.isArray(data.menuCatalog) && data.menuCatalog.length > 0) {
+        setMenuCatalog(data.menuCatalog);
+      }
+      if (Array.isArray(data.fleetVehicles) && data.fleetVehicles.length > 0) {
+        setFleetVehicles(data.fleetVehicles);
+      }
+      if (data.settings) {
+        setSettings(data.settings);
+      }
+
+      if (data.dbReady) {
+        setDbReady(true);
+        setMigrationMissingTables([]);
+        if (Array.isArray(data.rooms) && data.rooms.length > 0) {
+          setBaseRooms(data.rooms);
+        }
+        if (Array.isArray(data.orders)) {
+          setOrders(data.orders);
+        }
+        if (Array.isArray(data.vehicleRequests)) {
+          setVehicleRequests(data.vehicleRequests);
+        }
+        if (Array.isArray(data.notifications)) {
+          setNotifications(data.notifications);
+        }
+      } else {
+        setDbReady(false);
+        setMigrationMissingTables(
+          Array.isArray(data.migrationMissingTables) ? data.migrationMissingTables : []
+        );
+      }
+    } catch (err) {
+      console.warn("FrontDesk bootstrap sync skipped (preview fallback active):", err);
+    } finally {
+      setIsHydrating(false);
+    }
+  }, []);
+
+  // Initial hydration from Next.js API + Supabase
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void refreshFromServer();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [refreshFromServer]);
+
+  // Live Supabase Realtime listener when migrated tables are ready
+  useEffect(() => {
+    if (!dbReady) return;
+
+    const scheduleSync = () => {
+      if (realtimeRefreshTimerRef.current) clearTimeout(realtimeRefreshTimerRef.current);
+      realtimeRefreshTimerRef.current = setTimeout(() => {
+        void refreshFromServer();
+      }, 350);
+    };
+
+    const channel = supabase
+      .channel("front-desk-live-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, scheduleSync)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "vehicle_bookings" },
+        scheduleSync
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "booking_food_orders" },
+        scheduleSync
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "booking_additional_charges" },
+        scheduleSync
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "front_desk_notifications" },
+        scheduleSync
+      )
+      .subscribe();
+
+    return () => {
+      if (realtimeRefreshTimerRef.current) clearTimeout(realtimeRefreshTimerRef.current);
+      void supabase.removeChannel(channel);
+    };
+  }, [dbReady, refreshFromServer]);
+
+  const persistMutation = useCallback(
+    async (
+      url: string,
+      options: RequestInit,
+      onSuccess?: (payload: Record<string, unknown>) => void
+    ) => {
+      if (!dbReadyRef.current) return;
+      try {
+        const res = await fetch(url, {
+          ...options,
+          headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {}),
+          },
+        });
+        const payload = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        if (!res.ok || payload.ok === false) {
+          const errMessage =
+            typeof payload.message === "string"
+              ? payload.message
+              : "Server rejected update; resyncing view.";
+          setActiveToast({
+            id: `toast-err-${Date.now()}`,
+            title: "Sync Error",
+            message: errMessage,
+            severity: "error",
+            source: "system",
+            created_at: new Date().toTimeString().slice(0, 5),
+            read: false,
+          });
+          await refreshFromServer();
+          return;
+        }
+        onSuccess?.(payload);
+      } catch (err) {
+        console.warn("Front Desk API sync failed:", err);
+      }
+    },
+    [refreshFromServer]
+  );
 
   const unreadNotificationCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -219,10 +396,18 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
+    void persistMutation("/api/front-desk/notifications", {
+      method: "PATCH",
+      body: JSON.stringify({ action: "mark_read", id }),
+    });
   };
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    void persistMutation("/api/front-desk/notifications", {
+      method: "PATCH",
+      body: JSON.stringify({ action: "mark_all_read" }),
+    });
   };
 
   // Live countdown ticker: decrements active hold timers every minute & frees rooms on 5h expiry
@@ -253,7 +438,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
   // Derive live status of every room directly from active confirmed, checked-in & pending orders
   const rooms = useMemo<FrontDeskRoomItem[]>(() => {
-    return PREVIEW_FRONT_DESK_ROOMS.map((baseRoom) => {
+    return baseRooms.map((baseRoom) => {
       const confirmedOrder = orders.find(
         (o) =>
           (o.status === "confirmed" || o.status === "checked_in") &&
@@ -287,7 +472,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         current_ref: undefined,
       };
     });
-  }, [orders]);
+  }, [baseRooms, orders]);
 
   // Count active awaiting holds & vehicle requests for top badges
   const pendingCount = useMemo(
@@ -414,6 +599,15 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       href: "/front-desk/arrivals",
     });
 
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        action: "confirm",
+        releaseCompetingIds,
+        paymentCollected,
+      }),
+    });
+
     return {
       ok: true,
       message: msg,
@@ -437,6 +631,11 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           : order
       )
     );
+
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "reject" }),
+    });
 
     return {
       ok: true,
@@ -472,6 +671,11 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "restore" }),
+    });
+
     return {
       ok: true,
       message: `Restored ${target.booking_reference} to Pending Holds (+${settings.hold_duration_hours}h) and updated room availability.`,
@@ -494,12 +698,17 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "extend_hold", hours: extraHours }),
+    });
+
     return { ok: true, message: `Extended hold timer by +${extraHours} hours for ${target.booking_reference}.` };
   };
 
   // Multi-room walk-in / phone Hold or Direct Book created from /front-desk/book page
   const bookManualRoom = (payload: ManualBookPayload): ActionResult => {
-    const selectedSuites = PREVIEW_FRONT_DESK_ROOMS.filter((r) =>
+    const selectedSuites = baseRooms.filter((r) =>
       payload.roomIds.includes(r.id)
     );
     if (selectedSuites.length === 0) {
@@ -520,9 +729,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     const isPaid = payload.paymentCollected !== false;
     const refNumber = `CVI-M${String(orders.length + 101)}`;
     const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+    const tempOrderId = `manual-${Date.now()}`;
 
     const newOrder: FrontDeskReservationItem = {
-      id: `manual-${orders.length + 1}`,
+      id: tempOrderId,
       booking_reference: refNumber,
       guest_name: payload.guestName.trim() || "Walk-In Guest",
       guest_nic: payload.guestNic.trim() || "WALK-IN",
@@ -573,6 +783,47 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
     setOrders((prev) => [newOrder, ...prev]);
 
+    void persistMutation(
+      "/api/front-desk/bookings",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          guest_name: newOrder.guest_name,
+          guest_nic: newOrder.guest_nic,
+          guest_phone: newOrder.guest_phone,
+          guest_email: newOrder.guest_email,
+          room_ids: newOrder.room_ids,
+          room_labels: newOrder.room_labels,
+          check_in: newOrder.check_in,
+          check_out: newOrder.check_out,
+          adults_count: newOrder.guests_count,
+          children_count: 0,
+          total_price: newOrder.total_price,
+          special_requests: payload.specialRequests?.trim() || "",
+          mode: isDirectBook ? "confirm" : "hold",
+          payment_collected: isPaid,
+        }),
+      },
+      (res) => {
+        if (typeof res.bookingId === "string" || typeof res.booking_reference === "string") {
+          setOrders((prev) =>
+            prev.map((o) =>
+              o.id === tempOrderId
+                ? {
+                    ...o,
+                    id: typeof res.bookingId === "string" ? res.bookingId : o.id,
+                    booking_reference:
+                      typeof res.booking_reference === "string"
+                        ? res.booking_reference
+                        : o.booking_reference,
+                  }
+                : o
+            )
+          );
+        }
+      }
+    );
+
     return {
       ok: true,
       message: `${selectedSuites.map((s) => s.name).join(", ")} ${
@@ -601,6 +852,11 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "verify_nic", verifiedNic: cleanNic }),
+    });
+
     return {
       ok: true,
       message: `NIC / Passport scanned & verified for ${target.guest_name} (${
@@ -626,7 +882,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     const target = orders.find((o) => o.id === orderId);
     if (!target) return { ok: false, message: "Reservation not found." };
 
-    const selectedSuites = PREVIEW_FRONT_DESK_ROOMS.filter((r) =>
+    const selectedSuites = baseRooms.filter((r) =>
       payload.roomIds.includes(r.id)
     );
     if (selectedSuites.length === 0) {
@@ -697,6 +953,23 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        action: "update_arrival",
+        roomIds: candidateOrder.room_ids,
+        roomLabels: candidateOrder.room_labels,
+        checkIn: candidateOrder.check_in,
+        checkOut: candidateOrder.check_out,
+        guestsCount: candidateOrder.guests_count,
+        adultsCount: payload.adultsCount,
+        childrenCount: payload.childrenCount,
+        totalPrice: nextTotalPrice,
+        nicVerified: payload.nicVerified,
+        specialRequests: payload.specialRequests,
+      }),
+    });
+
     return {
       ok: true,
       message: `Updated ${target.booking_reference}: ${candidateOrder.room_labels.join(
@@ -765,6 +1038,14 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         ? " (Confirmed without payment — Awaiting Payment at Check-Out)"
         : "";
 
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        action: "check_in",
+        paymentCollected: options?.paymentCollected,
+      }),
+    });
+
     return {
       ok: true,
       message: `${target.guest_name} (${target.booking_reference}) checked in to ${target.room_labels.join(
@@ -806,6 +1087,11 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "cancel_arrival", reasonType, note }),
+    });
+
     return {
       ok: true,
       message: `${target.booking_reference} (${target.guest_name}) ${
@@ -816,7 +1102,13 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
   // Check out guest from an occupied suite and immediately return it to Available
   const checkOutRoom = (roomId: string, paymentCollected = true): ActionResult => {
-    const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
+    const suite = baseRooms.find((r) => r.id === roomId);
+    const affectedOrders = orders.filter(
+      (order) =>
+        (order.status === "confirmed" || order.status === "checked_in") &&
+        order.room_ids.includes(roomId)
+    );
+
     setOrders((prev) =>
       prev.map((order) => {
         if (
@@ -837,6 +1129,17 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         return { ...order, room_ids: remainingIds, room_labels: remainingLabels };
       })
     );
+
+    affectedOrders.forEach((order) => {
+      void persistMutation(`/api/front-desk/bookings/${order.id}/check-out`, {
+        method: "POST",
+        body: JSON.stringify({
+          includeServiceCharge: false,
+          paymentCollected,
+          roomId: order.room_ids.length > 1 ? roomId : undefined,
+        }),
+      });
+    });
 
     return {
       ok: true,
@@ -902,6 +1205,29 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
+    // Close linked vehicle requests in queue on check-out
+    setVehicleRequests((prev) =>
+      prev.map((vr) =>
+        vr.booking_reference === target.booking_reference &&
+        (vr.status === "awaiting" || vr.status === "confirmed" || vr.status === "active")
+          ? {
+              ...vr,
+              status: "completed",
+              payment_settled: isPaid ? true : vr.payment_settled,
+            }
+          : vr
+      )
+    );
+
+    void persistMutation(`/api/front-desk/bookings/${orderId}/check-out`, {
+      method: "POST",
+      body: JSON.stringify({
+        includeServiceCharge: settlement.includeServiceCharge,
+        settlementNote: settlement.note || "",
+        paymentCollected: isPaid,
+      }),
+    });
+
     return {
       ok: true,
       message: `${
@@ -914,7 +1240,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
   // Cancel all active pending/confirmed reservations attached to a specific room and free it
   const cancelAllForRoom = (roomId: string): ActionResult => {
-    const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
+    const suite = baseRooms.find((r) => r.id === roomId);
     const matchingCount = orders.filter(
       (o) =>
         (o.status === "pending" || o.status === "confirmed" || o.status === "checked_in") &&
@@ -942,6 +1268,11 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
+    void persistMutation("/api/front-desk/bookings", {
+      method: "PATCH",
+      body: JSON.stringify({ action: "cancel_room_active", roomId }),
+    });
+
     return {
       ok: true,
       message: `Cancelled ${matchingCount} reservation(s) for ${suite?.name || "Suite"} — room is now Available.`,
@@ -968,6 +1299,12 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           : v
       )
     );
+
+    void persistMutation(`/api/front-desk/vehicles/${requestId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "confirm", paymentCollected: isPaid }),
+    });
+
     return {
       ok: true,
       message: `Vehicle reservation ${target.rental_number} (${target.model_name}) confirmed ${
@@ -982,6 +1319,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     setVehicleRequests((prev) =>
       prev.map((v) => (v.id === requestId ? { ...v, status: "active" } : v))
     );
+    void persistMutation(`/api/front-desk/vehicles/${requestId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "dispatch" }),
+    });
     return {
       ok: true,
       message: `${target.model_name} (${target.vehicle_number}) marked Active / Dispatched.`,
@@ -1007,6 +1348,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           : v
       )
     );
+    void persistMutation(`/api/front-desk/vehicles/${requestId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "complete", paymentCollected: isPaid }),
+    });
     return {
       ok: true,
       message: `Vehicle rental ${target.rental_number} marked Completed${
@@ -1021,6 +1366,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     setVehicleRequests((prev) =>
       prev.map((v) => (v.id === requestId ? { ...v, status: "cancelled" } : v))
     );
+    void persistMutation(`/api/front-desk/vehicles/${requestId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "cancel" }),
+    });
     return {
       ok: true,
       message: `Vehicle request ${target.rental_number} cancelled.`,
@@ -1043,6 +1392,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           : v
       )
     );
+    void persistMutation(`/api/front-desk/vehicles/${requestId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "verify_nic", verifiedNic: cleanNic }),
+    });
     return {
       ok: true,
       message: `NIC / License verified for ${target.customer_name} (${
@@ -1094,6 +1447,14 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(`/api/front-desk/vehicles/${requestId}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        action: "edit",
+        ...payload,
+      }),
+    });
+
     return {
       ok: true,
       message: `Updated ${target.rental_number}: ${payload.model_name} · ${payload.duration_label} · New Total ${payload.total_cost.toLocaleString()} LKR.`,
@@ -1106,9 +1467,14 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     const rentalNumber = `VR-2026-${106 + vehicleRequests.length}`;
     const isConfirmed = Boolean(payload.confirmImmediately);
     const isPaid = Boolean(payload.paymentCollected);
+    const tempVehId = `vr-req-${Date.now()}`;
+    const linkedStay =
+      payload.customer_type === "in_house_booking" && payload.booking_reference
+        ? orders.find((o) => o.booking_reference === payload.booking_reference)
+        : undefined;
 
     const nextItem: FrontDeskVehicleRequestItem = {
-      id: `vr-req-${Date.now()}`,
+      id: tempVehId,
       rental_number: rentalNumber,
       customer_type: payload.customer_type,
       booking_reference: payload.booking_reference,
@@ -1131,6 +1497,88 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
 
     setVehicleRequests((prev) => [nextItem, ...prev]);
+
+    // Sync unified In-House vehicle rental directly onto guest stay folio for Check-Out
+    if (linkedStay) {
+      setOrders((prev) =>
+        prev.map((order) =>
+          order.id === linkedStay.id
+            ? {
+                ...order,
+                vehicle_reservations: [
+                  ...(order.vehicle_reservations ?? []),
+                  {
+                    id: tempVehId,
+                    vehicle_number: nextItem.vehicle_number,
+                    model_name: nextItem.model_name,
+                    rental_type: nextItem.rental_type === "HOURLY" ? "Hourly" : "Daily",
+                    duration_label: nextItem.duration_label,
+                    with_driver: nextItem.with_driver,
+                    pickup_at: nextItem.pickup_at,
+                    return_at: nextItem.return_at,
+                    total_cost: nextItem.total_cost,
+                    room_label: nextItem.room_label,
+                    status: isConfirmed ? "Reserved" : "Active",
+                  },
+                ],
+              }
+            : order
+        )
+      );
+    }
+
+    void persistMutation(
+      "/api/front-desk/vehicles",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          customer_type: payload.customer_type,
+          booking_id: linkedStay?.id,
+          booking_reference: payload.booking_reference,
+          customer_name: nextItem.customer_name,
+          customer_nic: nextItem.customer_nic,
+          customer_phone: nextItem.customer_phone,
+          room_label: payload.room_label,
+          vehicle_number: payload.vehicle_number,
+          model_name: payload.model_name,
+          rental_type: payload.rental_type,
+          duration_label: payload.duration_label,
+          with_driver: payload.with_driver,
+          pickup_at: payload.pickup_at,
+          return_at: payload.return_at,
+          total_cost: nextItem.total_cost,
+          notes: payload.notes,
+          status: isConfirmed ? "confirmed" : "awaiting",
+          payment_settled: isPaid,
+        }),
+      },
+      (res) => {
+        const persisted = res.vehicle as { id?: string; rental_number?: string } | undefined;
+        if (persisted?.id) {
+          setVehicleRequests((prev) =>
+            prev.map((v) =>
+              v.id === tempVehId
+                ? { ...v, id: persisted.id!, rental_number: persisted.rental_number || v.rental_number }
+                : v
+            )
+          );
+          if (linkedStay) {
+            setOrders((prev) =>
+              prev.map((o) =>
+                o.id === linkedStay.id
+                  ? {
+                      ...o,
+                      vehicle_reservations: (o.vehicle_reservations ?? []).map((vr) =>
+                        vr.id === tempVehId ? { ...vr, id: persisted.id! } : vr
+                      ),
+                    }
+                  : o
+              )
+            );
+          }
+        }
+      }
+    );
 
     return {
       ok: true,
@@ -1183,6 +1631,31 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(
+      `/api/front-desk/bookings/${orderId}/food`,
+      {
+        method: "POST",
+        body: JSON.stringify(item),
+      },
+      (res) => {
+        const saved = res.item as { id?: string } | undefined;
+        if (saved?.id) {
+          setOrders((prev) =>
+            prev.map((order) =>
+              order.id === orderId
+                ? {
+                    ...order,
+                    food_orders: (order.food_orders ?? []).map((f) =>
+                      f.id === nextFoodId ? { ...f, id: saved.id! } : f
+                    ),
+                  }
+                : order
+            )
+          );
+        }
+      }
+    );
+
     return {
       ok: true,
       message: `Added ${item.quantity}× ${item.item_name} to ${item.room_label}.`,
@@ -1200,6 +1673,9 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           : order
       )
     );
+    void persistMutation(`/api/front-desk/bookings/${orderId}/food?foodId=${encodeURIComponent(foodId)}`, {
+      method: "DELETE",
+    });
     return { ok: true, message: "Food item removed from stay order." };
   };
 
@@ -1247,6 +1723,49 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(
+      "/api/front-desk/vehicles",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          customer_type: "in_house_booking",
+          booking_id: orderId,
+          booking_reference: target.booking_reference,
+          customer_name: target.guest_name,
+          customer_nic: target.guest_nic,
+          customer_phone: target.guest_phone,
+          room_label: vehicle.room_label || target.room_labels.join(" & "),
+          vehicle_number: vehicle.vehicle_number,
+          model_name: vehicle.model_name,
+          rental_type: vehicle.rental_type === "Hourly" ? "HOURLY" : "DAILY",
+          duration_label: vehicle.duration_label,
+          with_driver: vehicle.with_driver,
+          pickup_at: vehicle.pickup_at,
+          return_at: vehicle.return_at,
+          total_cost: vehicle.total_cost,
+          status: "confirmed",
+          payment_settled: false,
+        }),
+      },
+      (res) => {
+        const saved = res.vehicle as { id?: string } | undefined;
+        if (saved?.id) {
+          setOrders((prev) =>
+            prev.map((order) =>
+              order.id === orderId
+                ? {
+                    ...order,
+                    vehicle_reservations: (order.vehicle_reservations ?? []).map((v) =>
+                      v.id === nextVehicleId ? { ...v, id: saved.id! } : v
+                    ),
+                  }
+                : order
+            )
+          );
+        }
+      }
+    );
+
     return {
       ok: true,
       message: `Attached ${vehicle.model_name} (${vehicle.vehicle_number}) to ${
@@ -1268,6 +1787,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           : order
       )
     );
+    setVehicleRequests((prev) => prev.filter((v) => v.id !== vehicleId));
+    void persistMutation(`/api/front-desk/vehicles/${vehicleId}`, {
+      method: "DELETE",
+    });
     return { ok: true, message: "Vehicle reservation removed from stay." };
   };
 
@@ -1315,6 +1838,31 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
+    void persistMutation(
+      `/api/front-desk/bookings/${orderId}/charges`,
+      {
+        method: "POST",
+        body: JSON.stringify(charge),
+      },
+      (res) => {
+        const saved = res.charge as { id?: string } | undefined;
+        if (saved?.id) {
+          setOrders((prev) =>
+            prev.map((order) =>
+              order.id === orderId
+                ? {
+                    ...order,
+                    additional_charges: (order.additional_charges ?? []).map((c) =>
+                      c.id === nextChargeId ? { ...c, id: saved.id! } : c
+                    ),
+                  }
+                : order
+            )
+          );
+        }
+      }
+    );
+
     return {
       ok: true,
       message: `Added ${Math.round(charge.amount).toLocaleString()} LKR (${cleanRef}) to ${charge.room_label}.`,
@@ -1337,6 +1885,10 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           : order
       )
     );
+    void persistMutation(
+      `/api/front-desk/bookings/${orderId}/charges?chargeId=${encodeURIComponent(chargeId)}`,
+      { method: "DELETE" }
+    );
     return { ok: true, message: "Additional charge removed from stay." };
   };
 
@@ -1346,12 +1898,20 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         order.id === orderId ? { ...order, special_requests: notes } : order
       )
     );
+    void persistMutation(`/api/front-desk/bookings/${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ action: "update_notes", notes }),
+    });
     return { ok: true, message: "Stay notes updated." };
   };
 
   // Update dynamic booking settings (WhatsApp number & hold duration)
   const updateSettings = (next: FrontDeskSettingsPreview) => {
     setSettings(next);
+    void persistMutation("/api/front-desk/settings", {
+      method: "PATCH",
+      body: JSON.stringify(next),
+    });
   };
 
   // Preview how WhatsApp Bot Hybrid actions appear on the officer's web screen
@@ -1399,7 +1959,13 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         orders,
         rooms,
         vehicleRequests,
+        menuCatalog,
+        fleetVehicles,
         settings,
+        dbReady,
+        isHydrating,
+        migrationMissingTables,
+        refreshFromServer,
         pendingCount,
         awaitingVehicleCount,
         confirmOrder,
