@@ -99,6 +99,7 @@ export default function PaymentPromptModal({
             type="button"
             onClick={onCancel}
             className="btn btn-secondary"
+            style={{ whiteSpace: "nowrap" }}
             id="payment-prompt-cancel-btn"
           >
             Cancel
@@ -117,7 +118,7 @@ export default function PaymentPromptModal({
             type="button"
             onClick={onConfirmWithPayment}
             className="btn btn-success"
-            style={{ display: "inline-flex", alignItems: "center", gap: "0.38rem" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.38rem", whiteSpace: "nowrap" }}
             id="payment-prompt-collect-btn"
           >
             <CheckCircle2 size={15} /> {collectLabel}

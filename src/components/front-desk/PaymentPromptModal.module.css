@@ -13,7 +13,7 @@
 .dialog {
   box-sizing: border-box;
   width: 100%;
-  max-width: 500px;
+  max-width: 600px;
   background-color: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -114,8 +114,9 @@
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
+  align-items: center;
   gap: 0.6rem;
   margin-top: 0.25rem;
 }
@@ -132,7 +133,14 @@
   display: inline-flex;
   align-items: center;
   gap: 0.38rem;
+  white-space: nowrap;
   transition: var(--transition);
+}
+
+@media (max-width: 576px) {
+  .actions {
+    flex-wrap: wrap;
+  }
 }
 
 .noMoneyBtn:hover {
