@@ -92,7 +92,10 @@ function RoomStayManagementCard({
   const [pickupAt, setPickupAt] = useState("");
   const [returnAt, setReturnAt] = useState("");
 
-  // Per-room Additional Price modal state
+  // Per-room modal states (Meals, Vehicle Rental, Additional Price)
+  const [showMealsModal, setShowMealsModal] = useState(false);
+  const [mealsAddedNotice, setMealsAddedNotice] = useState("");
+  const [showVehicleModal, setShowVehicleModal] = useState(false);
   const [showAdditionalModal, setShowAdditionalModal] = useState(false);
   const [additionalRef, setAdditionalRef] = useState("");
   const [additionalAmount, setAdditionalAmount] = useState("");
@@ -183,6 +186,9 @@ function RoomStayManagementCard({
       quantity,
       unit_price: chosenPortion.price,
     });
+    setMealsAddedNotice(
+      `Added ${quantity} × ${menuItem.name} (${chosenPortion.label}) to ${roomLabel}.`
+    );
   };
 
   const handleAddVehicle = (e: React.FormEvent) => {
@@ -207,6 +213,7 @@ function RoomStayManagementCard({
       total_cost: estimatedVehicleTotal,
       room_label: roomLabel,
     });
+    setShowVehicleModal(false);
   };
 
   const roomSlug = roomLabel.replace(/\s+/g, "-").toLowerCase();
@@ -231,137 +238,13 @@ function RoomStayManagementCard({
         </span>
       </div>
 
-      {/* Food Menu Chart Subsection */}
+      {/* Meals & Dining Subsection */}
       <div className={styles.subSectionBlock}>
-        <h3 className={styles.subSectionHeading}>
-          <Utensils size={16} color="var(--primary-gold)" />
-          Add Food &amp; Dining Orders
-        </h3>
-
-        <div className={styles.mealTabsRow}>
-          <div className={styles.mealPills} role="tablist" aria-label="Select meal category">
-            {(["Breakfast", "Lunch", "Dinner", "Beverage"] as MenuMealTab[]).map((meal) => (
-              <button
-                key={meal}
-                type="button"
-                role="tab"
-                aria-selected={mealTab === meal}
-                onClick={() => setMealTab(meal)}
-                className={`${styles.mealBtn} ${mealTab === meal ? styles.mealBtnActive : ""}`}
-                id={`stay-${roomSlug}-meal-${meal.toLowerCase()}`}
-              >
-                {meal === "Beverage" ? <Coffee size={14} /> : <Utensils size={14} />}
-                {meal === "Beverage" ? "Beverages" : meal}
-              </button>
-            ))}
-          </div>
-
-          <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-            Available items update from database once connected · Select portion to update unit price
-          </span>
-        </div>
-
-        {/* Clean Menu Chart: Food Item — Portion (CustomSelect without price) — Portion Price — Qty — Add */}
-        <div className={styles.tableWrap}>
-          <table className={styles.table} id={`stay-${roomSlug}-menu-table`}>
-            <thead>
-              <tr>
-                <th>Food Item ({mealTab})</th>
-                <th>Select Portion</th>
-                <th>Portion Price</th>
-                <th>Qty</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredMenuItems.map((item) => {
-                const selectedPortionIdx = portionIndexByItem[item.id] ?? 0;
-                const portion = item.portions[selectedPortionIdx] || item.portions[0];
-                const qty = qtyByItem[item.id] ?? 1;
-
-                return (
-                  <tr key={item.id} id={`${roomSlug}-menu-row-${item.food_code}`}>
-                    <td>
-                      <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
-                        {item.name}
-                      </div>
-                    </td>
-
-                    <td>
-                      <div className={styles.portionSelectWrap}>
-                        <CustomSelect
-                          compact
-                          value={String(selectedPortionIdx)}
-                          onChange={(val) =>
-                            setPortionIndexByItem((prev) => ({
-                              ...prev,
-                              [item.id]: Number(val),
-                            }))
-                          }
-                          options={item.portions.map((p, idx) => ({
-                            value: String(idx),
-                            label: p.label,
-                          }))}
-                          placeholder="Select portion"
-                          id={`${roomSlug}-portion-${item.food_code}`}
-                        />
-                      </div>
-                    </td>
-
-                    <td style={{ whiteSpace: "nowrap", fontWeight: 700, color: "var(--primary-gold)" }}>
-                      {portion.price.toLocaleString()} LKR
-                    </td>
-
-                    <td>
-                      <input
-                        type="number"
-                        min={1}
-                        max={25}
-                        value={qty}
-                        onChange={(e) =>
-                          setQtyByItem((prev) => ({
-                            ...prev,
-                            [item.id]: Math.max(1, parseInt(e.target.value, 10) || 1),
-                          }))
-                        }
-                        className={styles.qtyInput}
-                        aria-label={`Quantity for ${item.name}`}
-                        id={`${roomSlug}-qty-${item.food_code}`}
-                      />
-                    </td>
-
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      <button
-                        type="button"
-                        onClick={() => handleAddMenuFood(item)}
-                        className="btn btn-primary"
-                        style={{
-                          padding: "0.42rem 0.95rem",
-                          fontSize: "0.8rem",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "0.35rem",
-                        }}
-                        id={`${roomSlug}-add-${item.food_code}`}
-                      >
-                        <Plus size={14} /> Add
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Recorded Food Orders Table (No repeated Room column or food codes) */}
-        <div style={{ marginTop: "0.25rem" }}>
-          <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)" }}>
-            Orders Placed ({roomFoodOrders.length})
-          </h4>
-          {roomFoodOrders.length === 0 ? (
-            <div className={styles.emptyNotice}>No food orders placed yet.</div>
-          ) : (
+        {roomFoodOrders.length > 0 && (
+          <div>
+            <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)" }}>
+              Orders Placed ({roomFoodOrders.length})
+            </h4>
             <div className={styles.tableWrap}>
               <table className={styles.table}>
                 <thead>
@@ -406,152 +289,39 @@ function RoomStayManagementCard({
                 </tbody>
               </table>
             </div>
-          )}
+          </div>
+        )}
+
+        {/* Left Golden Button to Add Meals */}
+        <div className={styles.additionalActionRow}>
+          <button
+            type="button"
+            onClick={() => {
+              setMealsAddedNotice("");
+              setShowMealsModal(true);
+            }}
+            className="btn btn-primary"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.4rem",
+              padding: "0.52rem 1.05rem",
+              fontSize: "0.84rem",
+            }}
+            id={`${roomSlug}-open-meals-modal-btn`}
+          >
+            <Plus size={15} /> Add Meals
+          </button>
         </div>
       </div>
 
-      {/* Vehicle Rental Subsection Inside Same Room Card */}
+      {/* Vehicle Rental Subsection */}
       <div className={`${styles.subSectionBlock} ${styles.cardInnerDivider}`}>
-        <h3 className={styles.subSectionHeading}>
-          <Car size={16} color="var(--primary-gold)" />
-          Attach Vehicle Rental
-        </h3>
-
-        <form onSubmit={handleAddVehicle} className={styles.vehicleFormGrid}>
-          <div className={styles.fieldGroup}>
-            <label htmlFor={`${roomSlug}-veh-select`} className="form-label">Select Fleet Vehicle</label>
-            <CustomSelect
-              compact
-              id={`${roomSlug}-veh-select`}
-              value={selectedVehicleId}
-              onChange={(val) => setSelectedVehicleId(val)}
-              options={PREVIEW_FLEET_VEHICLES.map((v) => ({
-                value: v.id,
-                label: `${v.model_name} (${v.vehicle_number})`,
-              }))}
-              placeholder="Choose vehicle"
-            />
-          </div>
-
-          <div className={styles.fieldGroup}>
-            <label htmlFor={`${roomSlug}-veh-type`} className="form-label">Rental Basis</label>
-            <CustomSelect
-              compact
-              id={`${roomSlug}-veh-type`}
-              value={rentalType}
-              onChange={(val) => setRentalType(val as "Hourly" | "Daily")}
-              options={[
-                {
-                  value: "Daily",
-                  label: `Daily (${chosenFleetVehicle.cost_per_day.toLocaleString()} LKR/day)`,
-                },
-                {
-                  value: "Hourly",
-                  label: `Hourly (${chosenFleetVehicle.cost_per_hour.toLocaleString()} LKR/hr)`,
-                },
-              ]}
-              placeholder="Select basis"
-            />
-          </div>
-
-          <div className={styles.fieldGroup}>
-            <label htmlFor={`${roomSlug}-veh-duration`} className="form-label">
-              Duration ({rentalType === "Daily" ? "Days" : "Hours"})
-            </label>
-            <input
-              id={`${roomSlug}-veh-duration`}
-              type="number"
-              min={1}
-              max={30}
-              value={durationCount}
-              onChange={(e) => setDurationCount(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              className={styles.inputControl}
-            />
-          </div>
-
-          <div className={styles.fieldGroup}>
-            <label htmlFor={`${roomSlug}-veh-pickup`} className="form-label">Pickup Date &amp; Time</label>
-            <input
-              id={`${roomSlug}-veh-pickup`}
-              type="text"
-              placeholder={`${order.check_in} 09:00`}
-              value={pickupAt}
-              onChange={(e) => setPickupAt(e.target.value)}
-              className={styles.inputControl}
-            />
-          </div>
-
-          <div className={styles.fieldGroup}>
-            <label htmlFor={`${roomSlug}-veh-return`} className="form-label">Return Date &amp; Time</label>
-            <input
-              id={`${roomSlug}-veh-return`}
-              type="text"
-              placeholder={`${order.check_in} 17:00`}
-              value={returnAt}
-              onChange={(e) => setReturnAt(e.target.value)}
-              className={styles.inputControl}
-            />
-          </div>
-
-          <div className={styles.fieldGroup} style={{ justifyContent: "flex-end" }}>
-            <label
-              htmlFor={`${roomSlug}-veh-driver`}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                padding: "0.48rem 0.75rem",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border)",
-                backgroundColor: "var(--bg-card)",
-                fontSize: "0.82rem",
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
-            >
-              <input
-                id={`${roomSlug}-veh-driver`}
-                type="checkbox"
-                checked={withDriver}
-                onChange={(e) => setWithDriver(e.target.checked)}
-              />
-              With Hotel Driver (+{driverFeeTotal.toLocaleString()} LKR)
-            </label>
-          </div>
-
-          <div className={styles.vehicleFooterRow}>
-            <div style={{ fontSize: "0.88rem", color: "var(--text-secondary)" }}>
-              Estimated Transport Charge:{" "}
-              <strong style={{ color: "var(--primary-gold)", fontSize: "1rem" }}>
-                {estimatedVehicleTotal.toLocaleString()} LKR
-              </strong>
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.35rem",
-                padding: "0.48rem 1rem",
-                fontSize: "0.82rem",
-              }}
-              id={`${roomSlug}-veh-add-btn`}
-            >
-              <Plus size={15} /> Add
-            </button>
-          </div>
-        </form>
-
-        {/* Recorded Vehicle Rentals Table (No repeated Room column) */}
-        <div style={{ marginTop: "0.25rem" }}>
-          <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)" }}>
-            Vehicles Attached ({roomVehicles.length})
-          </h4>
-          {roomVehicles.length === 0 ? (
-            <div className={styles.emptyNotice}>No vehicle rentals added yet.</div>
-          ) : (
+        {roomVehicles.length > 0 && (
+          <div>
+            <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)" }}>
+              Vehicles Attached ({roomVehicles.length})
+            </h4>
             <div className={styles.tableWrap}>
               <table className={styles.table}>
                 <thead>
@@ -594,14 +364,14 @@ function RoomStayManagementCard({
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Left Golden Button to Add Additional Price */}
+        {/* Left Golden Button to Add Vehicle */}
         <div className={styles.additionalActionRow}>
           <button
             type="button"
-            onClick={openAdditionalModal}
+            onClick={() => setShowVehicleModal(true)}
             className="btn btn-primary"
             style={{
               display: "inline-flex",
@@ -610,15 +380,17 @@ function RoomStayManagementCard({
               padding: "0.52rem 1.05rem",
               fontSize: "0.84rem",
             }}
-            id={`${roomSlug}-add-additional-price-btn`}
+            id={`${roomSlug}-open-vehicle-modal-btn`}
           >
-            <Plus size={15} /> Add Additional Price
+            <Plus size={15} /> Add Vehicle
           </button>
         </div>
+      </div>
 
-        {/* Saved Room Additional Charges List */}
+      {/* Additional Charges Subsection */}
+      <div className={`${styles.subSectionBlock} ${styles.cardInnerDivider}`}>
         {roomAdditionalCharges.length > 0 && (
-          <div style={{ marginTop: "0.75rem" }}>
+          <div>
             <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)" }}>
               Additional Charges ({roomAdditionalCharges.length})
             </h4>
@@ -662,7 +434,364 @@ function RoomStayManagementCard({
             </div>
           </div>
         )}
+
+        {/* Left Golden Button to Add Additional Price */}
+        <div className={styles.additionalActionRow}>
+          <button
+            type="button"
+            onClick={openAdditionalModal}
+            className="btn btn-primary"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.4rem",
+              padding: "0.52rem 1.05rem",
+              fontSize: "0.84rem",
+            }}
+            id={`${roomSlug}-add-additional-price-btn`}
+          >
+            <Plus size={15} /> Add Additional Price
+          </button>
+        </div>
       </div>
+
+      {/* Add Meals Popup Modal */}
+      {showMealsModal && (
+        <div
+          className={styles.modalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${roomSlug}-meals-modal-title`}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className={`${styles.modalCard} ${styles.modalCardWide}`}
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3 id={`${roomSlug}-meals-modal-title`} className={styles.modalTitle} style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                  <Utensils size={17} color="var(--primary-gold)" />
+                  Add Meals &amp; Dining · {roomLabel}
+                </h3>
+                <p className={styles.modalSubtitle}>
+                  Select a meal category and portion size to add orders for {roomLabel}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMealsModal(false)}
+                className={styles.modalCloseBtn}
+                aria-label="Close meals modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {mealsAddedNotice && (
+              <div className={styles.modalSuccess} role="status">
+                {mealsAddedNotice}
+              </div>
+            )}
+
+            <div className={styles.mealTabsRow}>
+              <div className={styles.mealPills} role="tablist" aria-label="Select meal category">
+                {(["Breakfast", "Lunch", "Dinner", "Beverage"] as MenuMealTab[]).map((meal) => (
+                  <button
+                    key={meal}
+                    type="button"
+                    role="tab"
+                    aria-selected={mealTab === meal}
+                    onClick={() => setMealTab(meal)}
+                    className={`${styles.mealBtn} ${mealTab === meal ? styles.mealBtnActive : ""}`}
+                    id={`stay-${roomSlug}-meal-${meal.toLowerCase()}`}
+                  >
+                    {meal === "Beverage" ? <Coffee size={14} /> : <Utensils size={14} />}
+                    {meal === "Beverage" ? "Beverages" : meal}
+                  </button>
+                ))}
+              </div>
+              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                Select portion to update unit price
+              </span>
+            </div>
+
+            <div className={styles.tableWrap}>
+              <table className={styles.table} id={`stay-${roomSlug}-menu-table`}>
+                <thead>
+                  <tr>
+                    <th>Food Item ({mealTab})</th>
+                    <th>Select Portion</th>
+                    <th>Portion Price</th>
+                    <th>Qty</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredMenuItems.map((item) => {
+                    const selectedPortionIdx = portionIndexByItem[item.id] ?? 0;
+                    const portion = item.portions[selectedPortionIdx] || item.portions[0];
+                    const qty = qtyByItem[item.id] ?? 1;
+
+                    return (
+                      <tr key={item.id} id={`${roomSlug}-menu-row-${item.food_code}`}>
+                        <td>
+                          <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
+                            {item.name}
+                          </div>
+                        </td>
+                        <td>
+                          <div className={styles.portionSelectWrap}>
+                            <CustomSelect
+                              compact
+                              value={String(selectedPortionIdx)}
+                              onChange={(val) =>
+                                setPortionIndexByItem((prev) => ({
+                                  ...prev,
+                                  [item.id]: Number(val),
+                                }))
+                              }
+                              options={item.portions.map((p, idx) => ({
+                                value: String(idx),
+                                label: p.label,
+                              }))}
+                              placeholder="Select portion"
+                              id={`${roomSlug}-portion-${item.food_code}`}
+                            />
+                          </div>
+                        </td>
+                        <td style={{ whiteSpace: "nowrap", fontWeight: 700, color: "var(--primary-gold)" }}>
+                          {portion.price.toLocaleString()} LKR
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min={1}
+                            max={25}
+                            value={qty}
+                            onChange={(e) =>
+                              setQtyByItem((prev) => ({
+                                ...prev,
+                                [item.id]: Math.max(1, parseInt(e.target.value, 10) || 1),
+                              }))
+                            }
+                            className={styles.qtyInput}
+                            aria-label={`Quantity for ${item.name}`}
+                            id={`${roomSlug}-qty-${item.food_code}`}
+                          />
+                        </td>
+                        <td style={{ whiteSpace: "nowrap" }}>
+                          <button
+                            type="button"
+                            onClick={() => handleAddMenuFood(item)}
+                            className="btn btn-primary"
+                            style={{
+                              padding: "0.42rem 0.95rem",
+                              fontSize: "0.8rem",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "0.35rem",
+                            }}
+                            id={`${roomSlug}-add-${item.food_code}`}
+                          >
+                            <Plus size={14} /> Add
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                onClick={() => setShowMealsModal(false)}
+                className="btn btn-secondary"
+                style={{ padding: "0.52rem 1.25rem", fontSize: "0.84rem" }}
+              >
+                Done
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Attach Vehicle Rental Popup Modal */}
+      {showVehicleModal && (
+        <div
+          className={styles.modalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${roomSlug}-vehicle-modal-title`}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className={`${styles.modalCard} ${styles.modalCardMedium}`}
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3 id={`${roomSlug}-vehicle-modal-title`} className={styles.modalTitle} style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                  <Car size={17} color="var(--primary-gold)" />
+                  Add Vehicle Rental · {roomLabel}
+                </h3>
+                <p className={styles.modalSubtitle}>
+                  Assign a hotel fleet vehicle rental to {roomLabel}.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowVehicleModal(false)}
+                className={styles.modalCloseBtn}
+                aria-label="Close vehicle modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddVehicle} className={styles.vehicleFormGrid}>
+              <div className={styles.fieldGroup}>
+                <label htmlFor={`${roomSlug}-veh-select`} className="form-label">Select Fleet Vehicle</label>
+                <CustomSelect
+                  compact
+                  id={`${roomSlug}-veh-select`}
+                  value={selectedVehicleId}
+                  onChange={(val) => setSelectedVehicleId(val)}
+                  options={PREVIEW_FLEET_VEHICLES.map((v) => ({
+                    value: v.id,
+                    label: `${v.model_name} (${v.vehicle_number})`,
+                  }))}
+                  placeholder="Choose vehicle"
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor={`${roomSlug}-veh-type`} className="form-label">Rental Basis</label>
+                <CustomSelect
+                  compact
+                  id={`${roomSlug}-veh-type`}
+                  value={rentalType}
+                  onChange={(val) => setRentalType(val as "Hourly" | "Daily")}
+                  options={[
+                    {
+                      value: "Daily",
+                      label: `Daily (${chosenFleetVehicle.cost_per_day.toLocaleString()} LKR/day)`,
+                    },
+                    {
+                      value: "Hourly",
+                      label: `Hourly (${chosenFleetVehicle.cost_per_hour.toLocaleString()} LKR/hr)`,
+                    },
+                  ]}
+                  placeholder="Select basis"
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor={`${roomSlug}-veh-duration`} className="form-label">
+                  Duration ({rentalType === "Daily" ? "Days" : "Hours"})
+                </label>
+                <input
+                  id={`${roomSlug}-veh-duration`}
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={durationCount}
+                  onChange={(e) => setDurationCount(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  className={styles.inputControl}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor={`${roomSlug}-veh-pickup`} className="form-label">Pickup Date &amp; Time</label>
+                <input
+                  id={`${roomSlug}-veh-pickup`}
+                  type="text"
+                  placeholder={`${order.check_in} 09:00`}
+                  value={pickupAt}
+                  onChange={(e) => setPickupAt(e.target.value)}
+                  className={styles.inputControl}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor={`${roomSlug}-veh-return`} className="form-label">Return Date &amp; Time</label>
+                <input
+                  id={`${roomSlug}-veh-return`}
+                  type="text"
+                  placeholder={`${order.check_in} 17:00`}
+                  value={returnAt}
+                  onChange={(e) => setReturnAt(e.target.value)}
+                  className={styles.inputControl}
+                />
+              </div>
+
+              <div className={styles.fieldGroup} style={{ justifyContent: "flex-end" }}>
+                <label
+                  htmlFor={`${roomSlug}-veh-driver`}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.5rem",
+                    padding: "0.48rem 0.75rem",
+                    borderRadius: "var(--radius-sm)",
+                    border: "1px solid var(--border)",
+                    backgroundColor: "var(--bg-card)",
+                    fontSize: "0.82rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <input
+                    id={`${roomSlug}-veh-driver`}
+                    type="checkbox"
+                    checked={withDriver}
+                    onChange={(e) => setWithDriver(e.target.checked)}
+                  />
+                  With Hotel Driver (+{driverFeeTotal.toLocaleString()} LKR)
+                </label>
+              </div>
+
+              <div className={styles.vehicleFooterRow}>
+                <div style={{ fontSize: "0.88rem", color: "var(--text-secondary)" }}>
+                  Estimated Transport Charge:{" "}
+                  <strong style={{ color: "var(--primary-gold)", fontSize: "1rem" }}>
+                    {estimatedVehicleTotal.toLocaleString()} LKR
+                  </strong>
+                </div>
+
+                <div style={{ display: "flex", gap: "0.65rem" }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowVehicleModal(false)}
+                    className="btn btn-secondary"
+                    style={{ padding: "0.48rem 1rem", fontSize: "0.82rem" }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                      padding: "0.48rem 1.15rem",
+                      fontSize: "0.82rem",
+                    }}
+                    id={`${roomSlug}-veh-add-btn`}
+                  >
+                    <Plus size={15} /> Save
+                  </button>
+                </div>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
 
       {/* Add Additional Price Popup Modal */}
       {showAdditionalModal && (
