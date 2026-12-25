@@ -28,13 +28,34 @@ interface FrontDeskContextValue {
   settings: FrontDeskSettingsPreview;
   pendingCount: number;
   awaitingVehicleCount: number;
-  confirmOrder: (orderId: string, releaseCompetingIds?: string[]) => ActionResult;
+  confirmOrder: (
+    orderId: string,
+    releaseCompetingIds?: string[],
+    paymentCollected?: boolean
+  ) => ActionResult;
   rejectOrder: (orderId: string) => ActionResult;
   restoreExpiredOrder: (orderId: string) => ActionResult;
   extendOrderHold: (orderId: string, extraHours?: number) => ActionResult;
   bookManualRoom: (payload: ManualBookPayload) => ActionResult;
-  confirmCheckIn: (orderId: string) => ActionResult;
-  checkOutRoom: (roomId: string) => ActionResult;
+  verifyArrivalNic: (orderId: string, verifiedNic?: string) => ActionResult;
+  updateArrivalBooking: (
+    orderId: string,
+    payload: {
+      roomIds: string[];
+      guestsCount: number;
+      adultsCount?: number;
+      childrenCount?: number;
+      checkIn?: string;
+      checkOut?: string;
+      nicVerified?: boolean;
+      specialRequests?: string;
+    }
+  ) => ActionResult;
+  confirmCheckIn: (
+    orderId: string,
+    options?: { paymentCollected?: boolean }
+  ) => ActionResult;
+  checkOutRoom: (roomId: string, paymentCollected?: boolean) => ActionResult;
   checkOutOrder: (orderId: string, settlement: CheckOutSettlementPayload) => ActionResult;
   cancelAllForRoom: (roomId: string) => ActionResult;
   confirmVehicleRequest: (requestId: string) => ActionResult;
@@ -170,8 +191,12 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     [vehicleRequests]
   );
 
-  // Confirm an order (verified payment) and optionally cancel overlapping competing holds
-  const confirmOrder = (orderId: string, releaseCompetingIds: string[] = []): ActionResult => {
+  // Confirm an order (with or without immediate payment collected) and optionally cancel competing holds
+  const confirmOrder = (
+    orderId: string,
+    releaseCompetingIds: string[] = [],
+    paymentCollected = true
+  ): ActionResult => {
     const target = orders.find((o) => o.id === orderId);
     if (!target) return { ok: false, message: "Order not found." };
 
@@ -183,15 +208,66 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
+    const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+
     setOrders((prev) =>
       prev.map((order) => {
         if (order.id === orderId) {
+          const existingRecords = order.payment_records ?? [];
+          let nextRecords = existingRecords;
+
+          if (paymentCollected) {
+            const completedSum = existingRecords
+              .filter((r) => r.status === "Completed")
+              .reduce((sum, r) => sum + r.amount, 0);
+            const pendingUpgrade = existingRecords.map((r) =>
+              r.status === "Pending"
+                ? {
+                    ...r,
+                    status: "Completed" as const,
+                    verified_by: "Front Desk Officer",
+                    paid_at: nowStamp,
+                  }
+                : r
+            );
+            const upgradedSum = pendingUpgrade
+              .filter((r) => r.status === "Completed")
+              .reduce((sum, r) => sum + r.amount, 0);
+
+            if (upgradedSum >= order.total_price) {
+              nextRecords = pendingUpgrade;
+            } else {
+              const balanceNeeded = Math.max(0, order.total_price - upgradedSum);
+              nextRecords = [
+                ...pendingUpgrade,
+                ...(balanceNeeded > 0 && completedSum < order.total_price
+                  ? [
+                      {
+                        id: `pay-confirm-${order.id}-${Date.now()}`,
+                        paid_at: nowStamp,
+                        method: "Verified at Front Desk",
+                        reference_no: order.booking_reference,
+                        amount: balanceNeeded,
+                        verified_by: "Front Desk Officer",
+                        status: "Completed" as const,
+                      },
+                    ]
+                  : []),
+              ];
+            }
+          }
+
           return {
             ...order,
             status: "confirmed",
             auto_expired: false,
             expired_reason: undefined,
             hold_minutes_remaining: undefined,
+            payment_settled: paymentCollected,
+            payment_records: nextRecords,
+            special_requests: !paymentCollected
+              ? `${order.special_requests ? `${order.special_requests} · ` : ""}[Confirmed Without Payment — Awaiting Payment]`
+              : order.special_requests,
           };
         }
         if (releaseCompetingIds.includes(order.id)) {
@@ -207,7 +283,9 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
     return {
       ok: true,
-      message: `Booking ${target.booking_reference} confirmed! Rooms (${target.room_labels.join(", ")}) marked Occupied.${
+      message: `Booking ${target.booking_reference} confirmed ${
+        paymentCollected ? "(Payment Verified)" : "(Without Payment — Awaiting Payment)"
+      }! Rooms (${target.room_labels.join(", ")}) marked Occupied.${
         releaseCompetingIds.length > 0 ? ` Released ${releaseCompetingIds.length} competing hold(s).` : ""
       }`,
     };
@@ -310,7 +388,9 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     const totalPrice = nightlyTotal * nights;
     const totalCapacity = selectedSuites.reduce((sum, s) => sum + s.capacity, 0);
     const isDirectBook = payload.actionType === "book";
+    const isPaid = payload.paymentCollected !== false;
     const refNumber = `CVI-M${String(orders.length + 101)}`;
+    const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
 
     const newOrder: FrontDeskReservationItem = {
       id: `manual-${orders.length + 1}`,
@@ -328,9 +408,29 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       total_price: totalPrice,
       status: isDirectBook ? "confirmed" : "pending",
       hold_minutes_remaining: isDirectBook ? undefined : settings.hold_duration_hours * 60,
+      payment_settled: isPaid,
+      payment_records: isPaid
+        ? [
+            {
+              id: `pay-manual-${orders.length + 1}-${Date.now()}`,
+              paid_at: nowStamp,
+              method: "Collected at Front Desk",
+              reference_no: payload.guestNic.trim() || refNumber,
+              amount: totalPrice,
+              verified_by: "Front Desk Officer",
+              status: "Completed",
+            },
+          ]
+        : [],
       special_requests:
         payload.specialRequests?.trim() ||
-        (isDirectBook ? "Front desk manual booking (Payment verified)" : "Front desk pending hold (Payment verified)"),
+        (isDirectBook
+          ? isPaid
+            ? "Front desk manual booking (Payment verified)"
+            : "Front desk manual booking (Confirmed without payment — Awaiting Payment)"
+          : isPaid
+          ? "Front desk pending hold (Payment verified)"
+          : "Front desk pending hold (Placed without payment)"),
     };
 
     // Guard against overlapping confirmed reservations
@@ -348,26 +448,25 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       ok: true,
       message: `${selectedSuites.map((s) => s.name).join(", ")} ${
         isDirectBook ? "booked (Confirmed)" : `placed on ${settings.hold_duration_hours}h Hold`
-      } for ${newOrder.guest_name} (Ref: ${refNumber}).`,
+      } for ${newOrder.guest_name} (Ref: ${refNumber})${
+        isPaid ? " · Payment Settled" : " · Awaiting Payment"
+      }.`,
     };
   };
 
-  // Check in an arriving confirmed reservation into currently in-house stay status
-  const confirmCheckIn = (orderId: string): ActionResult => {
+  // Mark guest NIC/Passport as scanned/verified at reception desk
+  const verifyArrivalNic = (orderId: string, verifiedNic?: string): ActionResult => {
     const target = orders.find((o) => o.id === orderId);
     if (!target) return { ok: false, message: "Reservation not found." };
-    if (target.status !== "confirmed") {
-      return { ok: false, message: "Only confirmed arrivals can be checked in." };
-    }
 
-    const nowTime = new Date().toTimeString().slice(0, 5);
+    const cleanNic = verifiedNic?.trim();
     setOrders((prev) =>
       prev.map((order) =>
         order.id === orderId
           ? {
               ...order,
-              status: "checked_in",
-              check_in_time: order.check_in_time || nowTime,
+              nic_verified: true,
+              guest_nic: cleanNic || order.guest_nic,
             }
           : order
       )
@@ -375,14 +474,178 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
     return {
       ok: true,
+      message: `NIC / Passport scanned & verified for ${target.guest_name} (${
+        cleanNic || target.guest_nic
+      }).`,
+    };
+  };
+
+  // Update rooms, guest count, or stay dates on an arriving reservation and recalculate total price
+  const updateArrivalBooking = (
+    orderId: string,
+    payload: {
+      roomIds: string[];
+      guestsCount: number;
+      adultsCount?: number;
+      childrenCount?: number;
+      checkIn?: string;
+      checkOut?: string;
+      nicVerified?: boolean;
+      specialRequests?: string;
+    }
+  ): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Reservation not found." };
+
+    const selectedSuites = PREVIEW_FRONT_DESK_ROOMS.filter((r) =>
+      payload.roomIds.includes(r.id)
+    );
+    if (selectedSuites.length === 0) {
+      return { ok: false, message: "Please select at least one room." };
+    }
+
+    const nextCheckIn = payload.checkIn || target.check_in;
+    const nextCheckOut = payload.checkOut || target.check_out;
+    const start = new Date(nextCheckIn).getTime();
+    const end = new Date(nextCheckOut).getTime();
+    if (isNaN(start) || isNaN(end) || end <= start) {
+      return { ok: false, message: "Check-Out date must be after Check-In date." };
+    }
+
+    const nextNights = Math.ceil((end - start) / (1000 * 60 * 60 * 24));
+    const nightlyTotal = selectedSuites.reduce((sum, s) => sum + s.price_per_night, 0);
+    const nextTotalPrice = nightlyTotal * nextNights;
+
+    const candidateOrder: FrontDeskReservationItem = {
+      ...target,
+      room_ids: selectedSuites.map((s) => s.id),
+      room_labels: selectedSuites.map((s) => s.name),
+      check_in: nextCheckIn,
+      check_out: nextCheckOut,
+      nights: nextNights,
+      guests_count: Math.max(1, payload.guestsCount),
+      total_price: nextTotalPrice,
+    };
+
+    const { confirmedConflicts } = findOrderConflicts(candidateOrder, orders);
+    if (confirmedConflicts.length > 0) {
+      return {
+        ok: false,
+        message: `Cannot update rooms: overlaps confirmed stay ${confirmedConflicts[0].booking_reference}.`,
+      };
+    }
+
+    const completedPaid = (target.payment_records ?? [])
+      .filter((p) => p.status === "Completed")
+      .reduce((sum, p) => sum + p.amount, 0);
+
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              room_ids: candidateOrder.room_ids,
+              room_labels: candidateOrder.room_labels,
+              check_in: candidateOrder.check_in,
+              check_out: candidateOrder.check_out,
+              nights: candidateOrder.nights,
+              guests_count: candidateOrder.guests_count,
+              adults_count: payload.adultsCount ?? order.adults_count,
+              children_count: payload.childrenCount ?? order.children_count,
+              total_price: candidateOrder.total_price,
+              nic_verified:
+                payload.nicVerified !== undefined ? payload.nicVerified : order.nic_verified,
+              special_requests:
+                payload.specialRequests !== undefined
+                  ? payload.specialRequests
+                  : order.special_requests,
+              payment_settled:
+                completedPaid > 0
+                  ? completedPaid >= candidateOrder.total_price
+                  : order.payment_settled === true && candidateOrder.total_price <= target.total_price,
+            }
+          : order
+      )
+    );
+
+    return {
+      ok: true,
+      message: `Updated ${target.booking_reference}: ${candidateOrder.room_labels.join(
+        ", "
+      )} · ${candidateOrder.guests_count} Visitors · New Total ${nextTotalPrice.toLocaleString()} LKR.`,
+    };
+  };
+
+  // Check in an arriving confirmed reservation into currently in-house stay status
+  const confirmCheckIn = (
+    orderId: string,
+    options?: { paymentCollected?: boolean }
+  ): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Reservation not found." };
+    if (target.status !== "confirmed") {
+      return { ok: false, message: "Only confirmed arrivals can be checked in." };
+    }
+
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+
+    setOrders((prev) =>
+      prev.map((order) => {
+        if (order.id !== orderId) return order;
+
+        const existingPayments = order.payment_records ?? [];
+        const completedPaid = existingPayments
+          .filter((p) => p.status === "Completed")
+          .reduce((sum, p) => sum + p.amount, 0);
+        const baseSettled =
+          completedPaid > 0 ? completedPaid : order.payment_settled === true ? order.total_price : 0;
+        const remainingRoomDue = Math.max(0, order.total_price - baseSettled);
+
+        const nextPayments =
+          options?.paymentCollected && remainingRoomDue > 0
+            ? [
+                ...existingPayments,
+                {
+                  id: `pay-checkin-${order.id}-${Date.now()}`,
+                  paid_at: nowStamp,
+                  method: "Collected at Check-In",
+                  reference_no: `CI-${order.booking_reference}`,
+                  amount: remainingRoomDue,
+                  verified_by: "Front Desk Officer",
+                  status: "Completed" as const,
+                },
+              ]
+            : existingPayments;
+
+        const nextSettled =
+          Boolean(options?.paymentCollected) || baseSettled >= order.total_price;
+
+        return {
+          ...order,
+          status: "checked_in",
+          check_in_time: order.check_in_time || nowTime,
+          payment_records: nextPayments,
+          payment_settled: nextSettled,
+        };
+      })
+    );
+
+    const paymentNote =
+      options?.paymentCollected === false
+        ? " (Confirmed without payment — Awaiting Payment at Check-Out)"
+        : "";
+
+    return {
+      ok: true,
       message: `${target.guest_name} (${target.booking_reference}) checked in to ${target.room_labels.join(
         ", "
-      )}.`,
+      )}${paymentNote}.`,
     };
   };
 
   // Check out guest from an occupied suite and immediately return it to Available
-  const checkOutRoom = (roomId: string): ActionResult => {
+  const checkOutRoom = (roomId: string, paymentCollected = true): ActionResult => {
     const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
     setOrders((prev) =>
       prev.map((order) => {
@@ -393,7 +656,11 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           return order;
         }
         if (order.room_ids.length <= 1) {
-          return { ...order, status: "checked_out" };
+          return {
+            ...order,
+            status: "checked_out",
+            payment_settled: paymentCollected ? true : order.payment_settled,
+          };
         }
         const remainingIds = order.room_ids.filter((id) => id !== roomId);
         const remainingLabels = order.room_labels.filter((lbl) => lbl !== suite?.name);
@@ -403,7 +670,9 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
     return {
       ok: true,
-      message: `Payment confirmed & ${suite?.name || "Suite"} checked out and released to Available.`,
+      message: `${
+        paymentCollected ? "Payment confirmed & " : "Checked out without payment: "
+      }${suite?.name || "Suite"} released to Available.`,
     };
   };
 
@@ -420,10 +689,14 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, message: "Only active confirmed or checked-in stays can be checked out." };
     }
 
+    const isPaid = settlement.paymentCollected !== false;
     const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
     const serviceTag = settlement.includeServiceCharge
       ? `Includes 10% Service Charge (${settlement.serviceChargeAmount.toLocaleString()} LKR)`
       : "No Service Charge added";
+    const paymentTag = isPaid
+      ? `Settled ${settlement.netPaidNow.toLocaleString()} LKR`
+      : `Checked Out Without Payment (Balance Unpaid: ${settlement.netPaidNow.toLocaleString()} LKR)`;
     const noteSuffix = settlement.note?.trim() ? ` · Note: ${settlement.note.trim()}` : "";
 
     setOrders((prev) =>
@@ -432,7 +705,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
         const existingPayments = order.payment_records ?? [];
         const nextPayments =
-          settlement.netPaidNow > 0
+          isPaid && settlement.netPaidNow > 0
             ? [
                 ...existingPayments,
                 {
@@ -450,17 +723,20 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         return {
           ...order,
           status: "checked_out",
+          payment_settled: isPaid,
           payment_records: nextPayments,
           special_requests: `${
             order.special_requests ? `${order.special_requests} · ` : ""
-          }[Checked Out: ${serviceTag}${noteSuffix}]`,
+          }[Checked Out: ${paymentTag} · ${serviceTag}${noteSuffix}]`,
         };
       })
     );
 
     return {
       ok: true,
-      message: `Check-out confirmed for ${target.guest_name} (${target.booking_reference}) — ${target.room_labels.join(
+      message: `${
+        isPaid ? "Check-out confirmed" : "Checked out without payment"
+      } for ${target.guest_name} (${target.booking_reference}) — ${target.room_labels.join(
         ", "
       )} released to Available.`,
     };
@@ -777,6 +1053,8 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         restoreExpiredOrder,
         extendOrderHold,
         bookManualRoom,
+        verifyArrivalNic,
+        updateArrivalBooking,
         confirmCheckIn,
         checkOutRoom,
         checkOutOrder,

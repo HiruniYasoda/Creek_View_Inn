@@ -59,11 +59,12 @@ export function computeReservationFinancials(
     .filter((p) => p.status === "Pending")
     .reduce((sum, p) => sum + p.amount, 0);
 
-  // If a stay was confirmed manually without an explicit transaction array, count room fee as settled
+  // Never assume room fees were collected unless explicit Completed records or payment_settled=true exist
   const effectivePaid =
     completedPaid > 0
       ? completedPaid
-      : order.status === "confirmed" || order.status === "checked_in" || order.status === "checked_out"
+      : order.payment_settled === true &&
+        (order.status === "confirmed" || order.status === "checked_in" || order.status === "checked_out")
       ? roomTotal
       : 0;
 

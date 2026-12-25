@@ -38,6 +38,7 @@ export interface ManualBookPayload {
   guestsCount?: number;
   specialRequests?: string;
   actionType: "hold" | "book";
+  paymentCollected?: boolean;
 }
 
 export interface PaymentCompletionRecord {
@@ -168,6 +169,10 @@ export interface FrontDeskReservationItem {
   food_orders?: FoodOrderHistoryItem[];
   vehicle_reservations?: VehicleReservationHistoryItem[];
   additional_charges?: AdditionalChargeItem[];
+  /** True once arrival officer has scanned/verified physical NIC or Passport at reception */
+  nic_verified?: boolean;
+  /** Explicit payment settlement flag; false when confirmed without collecting money */
+  payment_settled?: boolean;
 }
 
 export interface FrontDeskSettingsPreview {
@@ -620,6 +625,32 @@ export const PREVIEW_RESERVATIONS: FrontDeskReservationItem[] = [
         status: "Completed",
       },
     ],
+  },
+  {
+    id: "res-8",
+    booking_reference: "CVI-8112",
+    guest_name: "Sandun Bandara",
+    guest_nic: "199208415233",
+    guest_phone: "+94773344556",
+    guest_email: "sandun.b@example.com",
+    guest_address: "31 Peradeniya Junction, Kandy",
+    room_ids: ["room-10"],
+    room_labels: ["Room 10"],
+    check_in: "2026-12-01",
+    check_out: "2026-12-02",
+    check_in_time: "14:00",
+    check_out_time: "11:00",
+    nights: 1,
+    guests_count: 2,
+    adults_count: 2,
+    children_count: 0,
+    total_price: 7000,
+    status: "confirmed",
+    payment_settled: false,
+    special_requests: "Pay-on-arrival confirmed booking (No advance payment collected yet)",
+    payment_records: [],
+    food_orders: [],
+    vehicle_reservations: [],
   },
 ];
 

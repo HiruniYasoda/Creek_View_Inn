@@ -50,6 +50,33 @@ export interface CheckOutSettlementPayload {
   netPaidNow: number;
   paymentMethod?: string;
   note?: string;
+  paymentCollected?: boolean;
+}
+
+/**
+ * Computes whether a stay's room base charge is currently settled by Completed payments.
+ */
+export function getOrderPaymentOverview(order: FrontDeskReservationItem) {
+  const completedPaid = (order.payment_records ?? [])
+    .filter((p) => p.status === "Completed")
+    .reduce((sum, p) => sum + p.amount, 0);
+
+  // Only treat an order without explicit Completed records as settled if payment_settled was marked true
+  const paidRoomAmount =
+    completedPaid > 0
+      ? completedPaid
+      : order.payment_settled === true
+      ? order.total_price
+      : 0;
+
+  const remainingRoomDue = Math.max(0, order.total_price - paidRoomAmount);
+  const isSettled = paidRoomAmount >= order.total_price && order.total_price > 0;
+
+  return {
+    paidRoomAmount,
+    remainingRoomDue,
+    isSettled,
+  };
 }
 
 /**
@@ -152,7 +179,7 @@ export function computeCheckoutBreakdown(
 
   const grandTotal = chargeableSubtotal + serviceChargeAmount;
 
-  // Completed payments recorded when booking was confirmed (with clean fallback for direct confirms)
+  // Completed payments recorded when booking was confirmed (never fabricate paid amounts if unpaid)
   const completedFromRecords = (order.payment_records ?? []).filter(
     (p) => p.status === "Completed"
   );
@@ -160,7 +187,8 @@ export function computeCheckoutBreakdown(
   const alreadyPaidRecords: PaymentCompletionRecord[] =
     completedFromRecords.length > 0
       ? completedFromRecords
-      : order.status === "confirmed" || order.status === "checked_in" || order.status === "checked_out"
+      : order.payment_settled === true &&
+        (order.status === "confirmed" || order.status === "checked_in" || order.status === "checked_out")
       ? [
           {
             id: `confirm-paid-${order.id}`,
