@@ -135,6 +135,28 @@ export interface FrontDeskVehicleRequestItem {
   total_cost: number;
   status: VehicleRequestQueueStatus;
   notes?: string;
+  nic_verified?: boolean;
+  payment_settled?: boolean;
+}
+
+export interface CreateVehicleRequestPayload {
+  customer_type: "in_house_booking" | "external_walk_in";
+  booking_reference?: string;
+  room_label?: string;
+  customer_name: string;
+  customer_nic: string;
+  customer_phone: string;
+  vehicle_number: string;
+  model_name: string;
+  rental_type: "HOURLY" | "DAILY";
+  duration_label: string;
+  with_driver: boolean;
+  pickup_at: string;
+  return_at: string;
+  total_cost: number;
+  notes?: string;
+  confirmImmediately?: boolean;
+  paymentCollected?: boolean;
 }
 
 export interface FrontDeskReservationItem {
@@ -706,6 +728,7 @@ export const PREVIEW_VEHICLE_REQUESTS: FrontDeskVehicleRequestItem[] = [
     return_at: "2026-12-04 16:00",
     total_cost: 15500,
     status: "awaiting",
+    payment_settled: false,
     notes: "Early morning sunrise departure · Driver confirmation requested",
   },
   {
@@ -724,6 +747,7 @@ export const PREVIEW_VEHICLE_REQUESTS: FrontDeskVehicleRequestItem[] = [
     return_at: "2026-12-07 09:00",
     total_cost: 19000,
     status: "awaiting",
+    payment_settled: false,
     notes: "Driving license copy verified at desk · Awaiting deposit slip",
   },
   {
@@ -744,6 +768,7 @@ export const PREVIEW_VEHICLE_REQUESTS: FrontDeskVehicleRequestItem[] = [
     return_at: "2026-12-02 18:00",
     total_cost: 2400,
     status: "active",
+    payment_settled: false,
     notes: "Dispatched from hotel gate",
   },
   {
@@ -764,6 +789,8 @@ export const PREVIEW_VEHICLE_REQUESTS: FrontDeskVehicleRequestItem[] = [
     return_at: "2026-12-01 19:30",
     total_cost: 3200,
     status: "completed",
+    nic_verified: true,
+    payment_settled: true,
   },
 ];
 

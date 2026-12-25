@@ -7,6 +7,7 @@ import {
   PREVIEW_RESERVATIONS,
   PREVIEW_VEHICLE_REQUESTS,
   findOrderConflicts,
+  type CreateVehicleRequestPayload,
   type FrontDeskReservationItem,
   type FrontDeskRoomItem,
   type FrontDeskSettingsPreview,
@@ -58,10 +59,28 @@ interface FrontDeskContextValue {
   checkOutRoom: (roomId: string, paymentCollected?: boolean) => ActionResult;
   checkOutOrder: (orderId: string, settlement: CheckOutSettlementPayload) => ActionResult;
   cancelAllForRoom: (roomId: string) => ActionResult;
-  confirmVehicleRequest: (requestId: string) => ActionResult;
+  confirmVehicleRequest: (requestId: string, paymentCollected?: boolean) => ActionResult;
   dispatchVehicleRequest: (requestId: string) => ActionResult;
-  completeVehicleRequest: (requestId: string) => ActionResult;
+  completeVehicleRequest: (requestId: string, paymentCollected?: boolean) => ActionResult;
   cancelVehicleRequest: (requestId: string) => ActionResult;
+  verifyVehicleNic: (requestId: string, verifiedNic?: string) => ActionResult;
+  updateVehicleRequest: (
+    requestId: string,
+    payload: {
+      customer_name?: string;
+      customer_phone?: string;
+      vehicle_number: string;
+      model_name: string;
+      rental_type: "HOURLY" | "DAILY";
+      duration_label: string;
+      with_driver: boolean;
+      pickup_at: string;
+      return_at: string;
+      total_cost: number;
+      notes?: string;
+    }
+  ) => ActionResult;
+  createVehicleRequest: (payload: CreateVehicleRequestPayload) => ActionResult;
   addFoodOrderToStay: (
     orderId: string,
     item: {
@@ -779,15 +798,30 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
   };
 
   // Vehicle reservation queue actions
-  const confirmVehicleRequest = (requestId: string): ActionResult => {
+  const confirmVehicleRequest = (
+    requestId: string,
+    paymentCollected = true
+  ): ActionResult => {
     const target = vehicleRequests.find((v) => v.id === requestId);
     if (!target) return { ok: false, message: "Vehicle request not found." };
+
+    const isPaid = Boolean(target.payment_settled) || paymentCollected;
     setVehicleRequests((prev) =>
-      prev.map((v) => (v.id === requestId ? { ...v, status: "confirmed" } : v))
+      prev.map((v) =>
+        v.id === requestId
+          ? {
+              ...v,
+              status: "confirmed",
+              payment_settled: isPaid,
+            }
+          : v
+      )
     );
     return {
       ok: true,
-      message: `Vehicle reservation ${target.rental_number} (${target.model_name}) confirmed for ${target.customer_name}.`,
+      message: `Vehicle reservation ${target.rental_number} (${target.model_name}) confirmed ${
+        isPaid ? "(Payment Verified)" : "(Without Payment — Awaiting Payment)"
+      }.`,
     };
   };
 
@@ -803,15 +837,30 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
-  const completeVehicleRequest = (requestId: string): ActionResult => {
+  const completeVehicleRequest = (
+    requestId: string,
+    paymentCollected = true
+  ): ActionResult => {
     const target = vehicleRequests.find((v) => v.id === requestId);
     if (!target) return { ok: false, message: "Vehicle request not found." };
+    const isPaid = Boolean(target.payment_settled) || paymentCollected;
+
     setVehicleRequests((prev) =>
-      prev.map((v) => (v.id === requestId ? { ...v, status: "completed" } : v))
+      prev.map((v) =>
+        v.id === requestId
+          ? {
+              ...v,
+              status: "completed",
+              payment_settled: isPaid,
+            }
+          : v
+      )
     );
     return {
       ok: true,
-      message: `Vehicle rental ${target.rental_number} marked Completed & returned.`,
+      message: `Vehicle rental ${target.rental_number} marked Completed${
+        isPaid ? " & Payment Settled" : " (Checked In Unpaid — Awaiting Payment)"
+      }.`,
     };
   };
 
@@ -824,6 +873,121 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     return {
       ok: true,
       message: `Vehicle request ${target.rental_number} cancelled.`,
+    };
+  };
+
+  const verifyVehicleNic = (requestId: string, verifiedNic?: string): ActionResult => {
+    const target = vehicleRequests.find((v) => v.id === requestId);
+    if (!target) return { ok: false, message: "Vehicle request not found." };
+    const cleanNic = verifiedNic?.trim();
+
+    setVehicleRequests((prev) =>
+      prev.map((v) =>
+        v.id === requestId
+          ? {
+              ...v,
+              nic_verified: true,
+              customer_nic: cleanNic || v.customer_nic,
+            }
+          : v
+      )
+    );
+    return {
+      ok: true,
+      message: `NIC / License verified for ${target.customer_name} (${
+        cleanNic || target.customer_nic
+      }).`,
+    };
+  };
+
+  const updateVehicleRequest = (
+    requestId: string,
+    payload: {
+      customer_name?: string;
+      customer_phone?: string;
+      vehicle_number: string;
+      model_name: string;
+      rental_type: "HOURLY" | "DAILY";
+      duration_label: string;
+      with_driver: boolean;
+      pickup_at: string;
+      return_at: string;
+      total_cost: number;
+      notes?: string;
+    }
+  ): ActionResult => {
+    const target = vehicleRequests.find((v) => v.id === requestId);
+    if (!target) return { ok: false, message: "Vehicle request not found." };
+
+    setVehicleRequests((prev) =>
+      prev.map((v) =>
+        v.id === requestId
+          ? {
+              ...v,
+              customer_name: payload.customer_name?.trim() || v.customer_name,
+              customer_phone: payload.customer_phone?.trim() || v.customer_phone,
+              vehicle_number: payload.vehicle_number,
+              model_name: payload.model_name,
+              rental_type: payload.rental_type,
+              duration_label: payload.duration_label,
+              with_driver: payload.with_driver,
+              pickup_at: payload.pickup_at,
+              return_at: payload.return_at,
+              total_cost: Math.max(0, Math.round(payload.total_cost)),
+              notes: payload.notes,
+              // Unsettle if new cost exceeds old cost
+              payment_settled:
+                v.payment_settled === true && payload.total_cost <= v.total_cost,
+            }
+          : v
+      )
+    );
+
+    return {
+      ok: true,
+      message: `Updated ${target.rental_number}: ${payload.model_name} · ${payload.duration_label} · New Total ${payload.total_cost.toLocaleString()} LKR.`,
+    };
+  };
+
+  const createVehicleRequest = (
+    payload: CreateVehicleRequestPayload
+  ): ActionResult => {
+    const rentalNumber = `VR-2026-${106 + vehicleRequests.length}`;
+    const isConfirmed = Boolean(payload.confirmImmediately);
+    const isPaid = Boolean(payload.paymentCollected);
+
+    const nextItem: FrontDeskVehicleRequestItem = {
+      id: `vr-req-${Date.now()}`,
+      rental_number: rentalNumber,
+      customer_type: payload.customer_type,
+      booking_reference: payload.booking_reference,
+      room_label: payload.room_label,
+      customer_name: payload.customer_name.trim() || "Walk-In Renter",
+      customer_nic: payload.customer_nic.trim() || "WALK-IN",
+      customer_phone: payload.customer_phone.trim() || "N/A",
+      vehicle_number: payload.vehicle_number,
+      model_name: payload.model_name,
+      rental_type: payload.rental_type,
+      duration_label: payload.duration_label,
+      with_driver: payload.with_driver,
+      pickup_at: payload.pickup_at,
+      return_at: payload.return_at,
+      total_cost: Math.max(0, Math.round(payload.total_cost)),
+      status: isConfirmed ? "confirmed" : "awaiting",
+      nic_verified: false,
+      payment_settled: isPaid,
+      notes: payload.notes?.trim() || undefined,
+    };
+
+    setVehicleRequests((prev) => [nextItem, ...prev]);
+
+    return {
+      ok: true,
+      message: `${rentalNumber} (${nextItem.model_name}) ${
+        isConfirmed ? "confirmed" : "placed in Awaiting Queue"
+      } for ${nextItem.customer_name} (${
+        isPaid ? "Payment Settled" : "Awaiting Payment"
+      }).`,
     };
   };
 
@@ -1063,6 +1227,9 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         dispatchVehicleRequest,
         completeVehicleRequest,
         cancelVehicleRequest,
+        verifyVehicleNic,
+        updateVehicleRequest,
+        createVehicleRequest,
         addFoodOrderToStay,
         removeFoodOrderFromStay,
         addVehicleToStay,
