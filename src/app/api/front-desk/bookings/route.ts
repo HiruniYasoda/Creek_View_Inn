@@ -282,7 +282,7 @@ export async function PATCH(req: NextRequest) {
       message: `Cancelled ${matchingIds.length} active reservation(s) via room inspection.`,
       severity: "warning",
       source: "front_desk",
-      href: "/front-desk/availability",
+      href: "/front-desk#quick-availability",
     });
 
     return NextResponse.json({
