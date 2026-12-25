@@ -116,20 +116,19 @@ interface InspectRoomModalProps {
   roomReservations: FrontDeskReservationItem[];
   onClose: () => void;
   onCancelAll: (roomId: string) => void;
-  onOpenManualBook: (room: FrontDeskRoomItem) => void;
+  onOpenManualBook?: (room: FrontDeskRoomItem) => void;
 }
 
 /**
  * Reservation inspection popup opened by clicking "Inspect" on a room card.
  * Distinguishes between single-room reservations and multi-room orders (showing total order price),
- * and provides "Cancel All" and "Manual Book" actions.
+ * and provides "Close" and "Cancel All" actions.
  */
 export function InspectRoomReservationsModal({
   room,
   roomReservations,
   onClose,
   onCancelAll,
-  onOpenManualBook,
 }: InspectRoomModalProps) {
   if (!room) return null;
 
@@ -220,7 +219,7 @@ export function InspectRoomReservationsModal({
           </div>
         )}
 
-        {/* Modal Footer: Close, Cancel All, and Manual Book */}
+        {/* Modal Footer: Close and Cancel All */}
         <div className={modalStyles.modalFooter} style={{ flexWrap: "wrap" }}>
           <button type="button" onClick={onClose} className="btn btn-secondary">
             Close
@@ -240,18 +239,6 @@ export function InspectRoomReservationsModal({
               <Ban size={15} /> Cancel All
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenManualBook(room);
-            }}
-            className="btn btn-primary"
-            id="inspect-manual-book-btn"
-          >
-            Manual Book
-          </button>
         </div>
       </div>
     </div>
