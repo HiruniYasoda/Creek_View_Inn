@@ -137,6 +137,22 @@ ALTER TABLE public.vehicles
   ADD COLUMN IF NOT EXISTS cost_per_hour NUMERIC(10, 2) DEFAULT 0,
   ADD COLUMN IF NOT EXISTS driver_fee_per_day NUMERIC(10, 2) DEFAULT 2000;
 
+-- Ensure vehicle_bookings exists before extending it (safe if created by Admin/earlier schema or not yet)
+CREATE TABLE IF NOT EXISTS public.vehicle_bookings (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  customer_name TEXT NOT NULL DEFAULT 'Guest',
+  customer_email TEXT,
+  customer_phone TEXT NOT NULL DEFAULT 'N/A',
+  vehicle_id UUID NULL REFERENCES public.vehicles(id) ON DELETE SET NULL,
+  start_date TEXT,
+  end_date TEXT,
+  driver_option TEXT DEFAULT 'with-driver',
+  notes TEXT,
+  total_price NUMERIC(10, 2) DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 ALTER TABLE public.vehicle_bookings
   ADD COLUMN IF NOT EXISTS rental_number TEXT,
   ADD COLUMN IF NOT EXISTS booking_id UUID NULL REFERENCES public.bookings(id) ON DELETE SET NULL,
@@ -216,6 +232,7 @@ ALTER TABLE public.booking_food_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.booking_additional_charges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.front_desk_notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.vehicle_bookings ENABLE ROW LEVEL SECURITY;
 
 DO $$
 DECLARE
@@ -227,7 +244,8 @@ BEGIN
     'booking_food_orders',
     'booking_additional_charges',
     'front_desk_notifications',
-    'push_subscriptions'
+    'push_subscriptions',
+    'vehicle_bookings'
   ]
   LOOP
     EXECUTE format('DROP POLICY IF EXISTS "Allow front desk operations on %s" ON public.%I', tbl, tbl);
