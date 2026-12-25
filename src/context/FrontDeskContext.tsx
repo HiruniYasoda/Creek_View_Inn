@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from "react";
 import {
   DEFAULT_FRONT_DESK_SETTINGS,
   PREVIEW_FRONT_DESK_ROOMS,
@@ -8,6 +8,7 @@ import {
   PREVIEW_VEHICLE_REQUESTS,
   findOrderConflicts,
   type CreateVehicleRequestPayload,
+  type FrontDeskNotificationItem,
   type FrontDeskReservationItem,
   type FrontDeskRoomItem,
   type FrontDeskSettingsPreview,
@@ -124,6 +125,16 @@ interface FrontDeskContextValue {
   removeAdditionalChargeFromStay: (orderId: string, chargeId: string) => ActionResult;
   updateStayNotes: (orderId: string, notes: string) => ActionResult;
   updateSettings: (next: FrontDeskSettingsPreview) => void;
+  notifications: FrontDeskNotificationItem[];
+  unreadNotificationCount: number;
+  activeToast: FrontDeskNotificationItem | null;
+  pushNotification: (
+    item: Omit<FrontDeskNotificationItem, "id" | "created_at" | "read">
+  ) => void;
+  dismissToast: () => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  simulateWhatsAppBotCommand: (mode: "confirm_success" | "conflict_error") => void;
 }
 
 const FrontDeskContext = createContext<FrontDeskContextValue | undefined>(undefined);
@@ -134,11 +145,85 @@ const FrontDeskContext = createContext<FrontDeskContextValue | undefined>(undefi
  * from active reservation orders so Confirm, Reject/Cancel, Restore, Book Room, and Check Out
  * immediately reflect across all screens.
  */
+const INITIAL_PREVIEW_NOTIFICATIONS: FrontDeskNotificationItem[] = [
+  {
+    id: "notif-1",
+    title: "Delayed Check-In Alert (Past 8:00 PM)",
+    message: "CVI-8104 (David Miller · Room 08) passed the 8:00 PM check-in cutoff and has not checked in yet.",
+    severity: "warning",
+    source: "system",
+    booking_reference: "CVI-8104",
+    href: "/front-desk/arrivals",
+    created_at: "20:05",
+    read: false,
+  },
+  {
+    id: "notif-2",
+    title: "WhatsApp Bot Hybrid Channel Ready",
+    message: "Replies use ✅ emoji reactions on success; errors trigger instant alerts here and on WhatsApp.",
+    severity: "whatsapp",
+    source: "whatsapp_bot",
+    href: "/front-desk/pending-holds",
+    created_at: "14:00",
+    read: false,
+  },
+];
+
 export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<FrontDeskReservationItem[]>(PREVIEW_RESERVATIONS);
   const [vehicleRequests, setVehicleRequests] =
     useState<FrontDeskVehicleRequestItem[]>(PREVIEW_VEHICLE_REQUESTS);
   const [settings, setSettings] = useState<FrontDeskSettingsPreview>(DEFAULT_FRONT_DESK_SETTINGS);
+  const [notifications, setNotifications] = useState<FrontDeskNotificationItem[]>(
+    INITIAL_PREVIEW_NOTIFICATIONS
+  );
+  const [activeToast, setActiveToast] = useState<FrontDeskNotificationItem | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const pushNotification = (
+    item: Omit<FrontDeskNotificationItem, "id" | "created_at" | "read">
+  ) => {
+    const nowTime = new Date().toTimeString().slice(0, 5);
+    const nextItem: FrontDeskNotificationItem = {
+      ...item,
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      created_at: nowTime,
+      read: false,
+    };
+    setNotifications((prev) => [nextItem, ...prev.slice(0, 29)]);
+    setActiveToast(nextItem);
+
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setActiveToast((curr) => (curr?.id === nextItem.id ? null : curr));
+    }, 6500);
+  };
+
+  const dismissToast = () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setActiveToast(null);
+  };
+
+  const markNotificationRead = (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    );
+  };
+
+  const markAllNotificationsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
 
   // Live countdown ticker: decrements active hold timers every minute & frees rooms on 5h expiry
   useEffect(() => {
@@ -226,9 +311,18 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
     const { confirmedConflicts } = findOrderConflicts(target, orders);
     if (confirmedConflicts.length > 0) {
+      const conflictMsg = `Cannot confirm ${target.booking_reference}: overlaps confirmed stay ${confirmedConflicts[0].booking_reference}.`;
+      pushNotification({
+        title: `Confirmation Blocked · ${target.booking_reference}`,
+        message: conflictMsg,
+        severity: "error",
+        source: "front_desk",
+        booking_reference: target.booking_reference,
+        href: "/front-desk/pending-holds",
+      });
       return {
         ok: false,
-        message: "Cannot confirm: overlapping suite dates are already confirmed to another guest.",
+        message: conflictMsg,
       };
     }
 
@@ -305,13 +399,24 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
+    const msg = `Booking ${target.booking_reference} confirmed ${
+      paymentCollected ? "(Payment Verified)" : "(Without Payment — Awaiting Payment)"
+    }! Rooms (${target.room_labels.join(", ")}) marked Occupied.${
+      releaseCompetingIds.length > 0 ? ` Released ${releaseCompetingIds.length} competing hold(s).` : ""
+    }`;
+
+    pushNotification({
+      title: `Booking Confirmed · ${target.booking_reference}`,
+      message: `${target.guest_name} (${target.room_labels.join(", ")}) moved to Confirmed Arrivals.`,
+      severity: paymentCollected ? "success" : "warning",
+      source: "front_desk",
+      booking_reference: target.booking_reference,
+      href: "/front-desk/arrivals",
+    });
+
     return {
       ok: true,
-      message: `Booking ${target.booking_reference} confirmed ${
-        paymentCollected ? "(Payment Verified)" : "(Without Payment — Awaiting Payment)"
-      }! Rooms (${target.room_labels.join(", ")}) marked Occupied.${
-        releaseCompetingIds.length > 0 ? ` Released ${releaseCompetingIds.length} competing hold(s).` : ""
-      }`,
+      message: msg,
     };
   };
 
@@ -1249,6 +1354,45 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     setSettings(next);
   };
 
+  // Preview how WhatsApp Bot Hybrid actions appear on the officer's web screen
+  const simulateWhatsAppBotCommand = (mode: "confirm_success" | "conflict_error") => {
+    if (mode === "confirm_success") {
+      const pendingTarget = orders.find((o) => o.status === "pending");
+      if (pendingTarget) {
+        const res = confirmOrder(pendingTarget.id, [], true);
+        if (res.ok) {
+          pushNotification({
+            title: `WhatsApp Bot: ✅ Confirmed ${pendingTarget.booking_reference}`,
+            message: `Officer WhatsApp command processed (emoji ✅ reacted on WhatsApp). ${pendingTarget.guest_name} is now in Arrivals.`,
+            severity: "whatsapp",
+            source: "whatsapp_bot",
+            booking_reference: pendingTarget.booking_reference,
+            href: "/front-desk/arrivals",
+          });
+          return;
+        }
+      }
+      pushNotification({
+        title: "WhatsApp Bot: ✅ Command Processed",
+        message: "Officer command verified and synced with ✅ reaction on WhatsApp (no paid text message used).",
+        severity: "whatsapp",
+        source: "whatsapp_bot",
+        href: "/front-desk/arrivals",
+      });
+      return;
+    }
+
+    pushNotification({
+      title: "WhatsApp Bot Error: Confirmation Failed",
+      message:
+        "Suite overlap / invalid slip detected on CVI-8501. Detailed error message sent to officer on WhatsApp & flagged here.",
+      severity: "error",
+      source: "whatsapp_bot",
+      booking_reference: "CVI-8501",
+      href: "/front-desk/pending-holds",
+    });
+  };
+
   return (
     <FrontDeskContext.Provider
       value={{
@@ -1285,6 +1429,14 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         removeAdditionalChargeFromStay,
         updateStayNotes,
         updateSettings,
+        notifications,
+        unreadNotificationCount,
+        activeToast,
+        pushNotification,
+        dismissToast,
+        markNotificationRead,
+        markAllNotificationsRead,
+        simulateWhatsAppBotCommand,
       }}
     >
       {children}

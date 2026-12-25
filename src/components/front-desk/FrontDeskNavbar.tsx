@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { FrontDeskNotificationBell } from "./FrontDeskNotificationCenter";
 import ThemeSwitcher from "./ThemeSwitcher";
 import styles from "./FrontDeskNavbar.module.css";
 
@@ -25,7 +26,14 @@ export default function FrontDeskNavbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const [prevPathname, setPrevPathname] = useState(pathname);
   const router = useRouter();
+
+  // Close mobile drawer when route changes cleanly during render
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setMobileMenuOpen(false);
+  }
 
   // Sign out active staff session and return to login screen
   const handleLogout = async () => {
@@ -46,11 +54,6 @@ export default function FrontDeskNavbar() {
       window.removeEventListener("scroll", handleScroll);
     };
   }, []);
-
-  // Automatically close the mobile drawer whenever navigation changes
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
 
   const headerClass = `${styles.header} ${scrolled ? styles.scrolled : ""} ${mobileMenuOpen ? styles.burgerOpen : ""
     }`;
@@ -108,6 +111,7 @@ export default function FrontDeskNavbar() {
           {/* Right CTA, Theme Switcher & Sign Out */}
           <div className={styles.cta}>
 
+            <FrontDeskNotificationBell />
             <button
               type="button"
               onClick={handleLogout}

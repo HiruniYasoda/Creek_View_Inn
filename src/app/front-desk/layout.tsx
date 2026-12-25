@@ -1,11 +1,12 @@
 import React from "react";
 import FrontDeskNavbar from "@/components/front-desk/FrontDeskNavbar";
 import FrontDeskAuthGuard from "@/components/front-desk/FrontDeskAuthGuard";
+import { FrontDeskToastViewport } from "@/components/front-desk/FrontDeskNotificationCenter";
 import { FrontDeskProvider } from "@/context/FrontDeskContext";
 
 /**
  * Shared Front Desk Portal layout wrapping all front desk screens with auth guard,
- * top navigation, and synchronized FrontDeskProvider state.
+ * top navigation, synchronized FrontDeskProvider state, and live officer notifications.
  */
 export default function FrontDeskLayout({
   children,
@@ -20,15 +21,16 @@ export default function FrontDeskLayout({
         color: "var(--text-primary)",
       }}
     >
-      {/* Fixed luxury-style top navigation bar */}
-      <FrontDeskNavbar />
-
-      {/* Main content container protected by Front Desk session verification & shared state */}
-      <main style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "2rem 1.25rem 4rem" }}>
-        <FrontDeskAuthGuard>
-          <FrontDeskProvider>{children}</FrontDeskProvider>
-        </FrontDeskAuthGuard>
-      </main>
+      {/* Guard & shared FrontDeskProvider wrap Navbar + Main + Live Toast Viewport */}
+      <FrontDeskAuthGuard>
+        <FrontDeskProvider>
+          <FrontDeskNavbar />
+          <main style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "2rem 1.25rem 4rem" }}>
+            {children}
+          </main>
+          <FrontDeskToastViewport />
+        </FrontDeskProvider>
+      </FrontDeskAuthGuard>
     </div>
   );
 }

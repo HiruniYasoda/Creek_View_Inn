@@ -202,6 +202,20 @@ export interface FrontDeskSettingsPreview {
   hold_duration_hours: number;
 }
 
+export type NotificationSeverity = "success" | "warning" | "error" | "whatsapp";
+
+export interface FrontDeskNotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  severity: NotificationSeverity;
+  source: "whatsapp_bot" | "front_desk" | "system";
+  booking_reference?: string;
+  href?: string;
+  created_at: string;
+  read: boolean;
+}
+
 // Default hotel booking settings shown in UI until connected to live site_content row
 export const DEFAULT_FRONT_DESK_SETTINGS: FrontDeskSettingsPreview = {
   whatsapp_number: "+94765235639",
