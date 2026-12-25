@@ -39,14 +39,19 @@ export interface OrderCheckoutBreakdown {
   serviceChargeAmount: number;
   serviceChargeReason: string;
   grandTotal: number;
+  discountAmount: number;
+  finalBillAfterDiscount: number;
   alreadyPaidRecords: PaymentCompletionRecord[];
   alreadyPaidTotal: number;
   netPayableAtCheckout: number;
+  totalPaidIncludingCheckout: number;
 }
 
 export interface CheckOutSettlementPayload {
   includeServiceCharge: boolean;
   serviceChargeAmount: number;
+  discountAmount?: number;
+  discountReason?: string;
   netPaidNow: number;
   paymentMethod?: string;
   note?: string;
@@ -87,7 +92,8 @@ export function computeCheckoutBreakdown(
   order: FrontDeskReservationItem,
   allRooms: FrontDeskRoomItem[],
   includeServiceCharge: boolean,
-  serviceChargeRate = DEFAULT_SERVICE_CHARGE_RATE
+  serviceChargeRate = DEFAULT_SERVICE_CHARGE_RATE,
+  manualDiscountAmount = 0
 ): OrderCheckoutBreakdown {
   const nights = Math.max(1, order.nights || 1);
   const allFoodOrders = order.food_orders ?? [];
@@ -177,6 +183,11 @@ export function computeCheckoutBreakdown(
     : `Service Charge toggled OFF (${serviceChargePercent}% not applied)`;
 
   const grandTotal = chargeableSubtotal + serviceChargeAmount;
+  const discountAmount = Math.min(
+    grandTotal,
+    Math.max(0, Math.round(Number(manualDiscountAmount) || 0))
+  );
+  const finalBillAfterDiscount = Math.max(0, grandTotal - discountAmount);
 
   // Completed payments recorded when booking was confirmed (never fabricate paid amounts if unpaid)
   const completedFromRecords = (order.payment_records ?? []).filter(
@@ -202,7 +213,8 @@ export function computeCheckoutBreakdown(
       : [];
 
   const alreadyPaidTotal = alreadyPaidRecords.reduce((sum, p) => sum + p.amount, 0);
-  const netPayableAtCheckout = Math.max(0, grandTotal - alreadyPaidTotal);
+  const netPayableAtCheckout = Math.max(0, finalBillAfterDiscount - alreadyPaidTotal);
+  const totalPaidIncludingCheckout = alreadyPaidTotal + netPayableAtCheckout;
 
   return {
     perRoomBreakdowns,
@@ -217,8 +229,11 @@ export function computeCheckoutBreakdown(
     serviceChargeAmount,
     serviceChargeReason,
     grandTotal,
+    discountAmount,
+    finalBillAfterDiscount,
     alreadyPaidRecords,
     alreadyPaidTotal,
     netPayableAtCheckout,
+    totalPaidIncludingCheckout,
   };
 }

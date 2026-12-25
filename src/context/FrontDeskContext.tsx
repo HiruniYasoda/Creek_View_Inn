@@ -1198,6 +1198,13 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     const serviceTag = settlement.includeServiceCharge
       ? `Includes 10% Service Charge (${settlement.serviceChargeAmount.toLocaleString()} LKR)`
       : "No Service Charge added";
+    const discountVal = Math.max(0, Math.round(settlement.discountAmount || 0));
+    const discountTag =
+      discountVal > 0
+        ? ` · Discount: -${discountVal.toLocaleString()} LKR${
+            settlement.discountReason?.trim() ? ` (${settlement.discountReason.trim()})` : ""
+          }`
+        : "";
     const paymentTag = isPaid
       ? `Settled ${settlement.netPaidNow.toLocaleString()} LKR`
       : `Checked Out Without Payment (Balance Unpaid: ${settlement.netPaidNow.toLocaleString()} LKR)`;
@@ -1231,7 +1238,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           payment_records: nextPayments,
           special_requests: `${
             order.special_requests ? `${order.special_requests} · ` : ""
-          }[Checked Out: ${paymentTag} · ${serviceTag}${noteSuffix}]`,
+          }[Checked Out: ${paymentTag} · ${serviceTag}${discountTag}${noteSuffix}]`,
         };
       })
     );
@@ -1254,6 +1261,8 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       body: JSON.stringify({
         includeServiceCharge: settlement.includeServiceCharge,
+        discountAmount: discountVal,
+        discountReason: settlement.discountReason || "",
         settlementNote: settlement.note || "",
         paymentCollected: isPaid,
       }),

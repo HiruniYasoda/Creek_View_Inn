@@ -27,8 +27,11 @@ interface CompletedCheckoutSnapshot {
   guestName: string;
   roomsReleased: string[];
   grandTotal: number;
+  discountAmount: number;
+  finalBillAfterDiscount: number;
   alreadyPaidTotal: number;
   netSettledNow: number;
+  totalEarned: number;
   serviceChargeIncluded: boolean;
   message: string;
 }
@@ -39,14 +42,16 @@ interface CompletedCheckoutSnapshot {
  * - Already paid amount recorded when confirming reservation
  * - Rooms included & total for each room (room nightly math + food orders + explicit calculation reason)
  * - Vehicle rentals (if any)
- * - Toggle button to add 10% Service Charge
- * - Grand total, net balance payable, and payment-verified Check-Out Confirmation
+ * - Toggle button to add 10% Service Charge + Manual Discount input
+ * - Grand total, Total to Pay at Check-Out, Total Earned (Reserve + Check-Out), and Check-Out Confirmation
  */
 export default function SingleReservationCheckOutPage() {
   const params = useParams<{ id: string }>();
   const { orders, rooms, checkOutOrder } = useFrontDesk();
 
   const [includeServiceCharge, setIncludeServiceCharge] = useState(false);
+  const [discountInput, setDiscountInput] = useState("");
+  const [discountReason, setDiscountReason] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash at Front Desk");
   const [settlementNote, setSettlementNote] = useState("");
   const [verifiedSettled, setVerifiedSettled] = useState(false);
@@ -58,11 +63,22 @@ export default function SingleReservationCheckOutPage() {
 
   const order = orders.find((o) => o.id === params.id);
 
-  // Compute live itemized breakdown responding immediately to the Service Charge toggle
+  const parsedDiscount =
+    discountInput.trim() !== "" && Number.isFinite(Number(discountInput))
+      ? Math.max(0, Math.round(Number(discountInput)))
+      : 0;
+
+  // Compute live itemized breakdown responding immediately to Service Charge toggle & Manual Discount
   const breakdown = useMemo(() => {
     if (!order) return null;
-    return computeCheckoutBreakdown(order, rooms, includeServiceCharge);
-  }, [order, rooms, includeServiceCharge]);
+    return computeCheckoutBreakdown(
+      order,
+      rooms,
+      includeServiceCharge,
+      undefined,
+      parsedDiscount
+    );
+  }, [order, rooms, includeServiceCharge, parsedDiscount]);
 
   // Completed Checkout Success Screen
   if (completedSnapshot) {
@@ -107,13 +123,25 @@ export default function SingleReservationCheckOutPage() {
               <strong>Grand Total ({completedSnapshot.serviceChargeIncluded ? "with 10% Service Charge" : "No Service Charge"}):</strong>{" "}
               {completedSnapshot.grandTotal.toLocaleString()} LKR
             </div>
+            {completedSnapshot.discountAmount > 0 && (
+              <div>
+                <strong>Discount Granted:</strong>{" "}
+                <span style={{ color: "#d97706" }}>
+                  - {completedSnapshot.discountAmount.toLocaleString()} LKR
+                </span>{" "}
+                (Final Bill: {completedSnapshot.finalBillAfterDiscount.toLocaleString()} LKR)
+              </div>
+            )}
             <div>
-              <strong>Paid on Confirmation:</strong> {completedSnapshot.alreadyPaidTotal.toLocaleString()} LKR
+              <strong>Paid on Reserve / Confirm:</strong> {completedSnapshot.alreadyPaidTotal.toLocaleString()} LKR
             </div>
             <div>
-              <strong>Final Settlement Collected:</strong>{" "}
+              <strong>Paid at Check-Out:</strong> {completedSnapshot.netSettledNow.toLocaleString()} LKR
+            </div>
+            <div style={{ borderTop: "1px dashed var(--border)", paddingTop: "0.35rem", marginTop: "0.15rem" }}>
+              <strong>Total Paid (Hotel Earning):</strong>{" "}
               <strong style={{ color: "#16a34a" }}>
-                {completedSnapshot.netSettledNow.toLocaleString()} LKR
+                {completedSnapshot.totalEarned.toLocaleString()} LKR
               </strong>
             </div>
           </div>
@@ -181,6 +209,8 @@ export default function SingleReservationCheckOutPage() {
     const res = checkOutOrder(order.id, {
       includeServiceCharge,
       serviceChargeAmount: breakdown.serviceChargeAmount,
+      discountAmount: breakdown.discountAmount,
+      discountReason,
       netPaidNow: paidAmount,
       paymentMethod,
       note: settlementNote,
@@ -197,8 +227,11 @@ export default function SingleReservationCheckOutPage() {
       guestName: order.guest_name,
       roomsReleased: order.room_labels,
       grandTotal: breakdown.grandTotal,
+      discountAmount: breakdown.discountAmount,
+      finalBillAfterDiscount: breakdown.finalBillAfterDiscount,
       alreadyPaidTotal: breakdown.alreadyPaidTotal,
       netSettledNow: paidAmount,
+      totalEarned: breakdown.alreadyPaidTotal + paidAmount,
       serviceChargeIncluded: includeServiceCharge,
       message: res.message,
     });
@@ -536,6 +569,84 @@ export default function SingleReservationCheckOutPage() {
           </button>
         </div>
 
+        {/* Manual Discount / Deduction Card (Minus Adjustments) */}
+        <div className={styles.discountBox}>
+          <div className={styles.discountHeaderRow}>
+            <div>
+              <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.95rem" }}>
+                Manual Discount / Deduction (− LKR)
+              </div>
+              <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "0.15rem" }}>
+                Subtract an optional hospitality or negotiated discount before finalizing Check-Out.
+              </div>
+            </div>
+
+            <div className={styles.discountPresetRow}>
+              <button
+                type="button"
+                onClick={() => setDiscountInput("")}
+                className={styles.presetPillBtn}
+                id="checkout-discount-clear-btn"
+              >
+                No Discount
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDiscountInput(String(Math.round(breakdown.grandTotal * 0.05)))
+                }
+                className={styles.presetPillBtn}
+                id="checkout-discount-5-btn"
+              >
+                5% ({Math.round(breakdown.grandTotal * 0.05).toLocaleString()})
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDiscountInput(String(Math.round(breakdown.grandTotal * 0.1)))
+                }
+                className={styles.presetPillBtn}
+                id="checkout-discount-10-btn"
+              >
+                10% ({Math.round(breakdown.grandTotal * 0.1).toLocaleString()})
+              </button>
+            </div>
+          </div>
+
+          <div className={styles.discountInputsGrid}>
+            <div className={styles.fieldGroup}>
+              <label htmlFor="checkout-discount-amount" className="form-label">
+                Discount Amount (LKR)
+              </label>
+              <input
+                id="checkout-discount-amount"
+                type="number"
+                min={0}
+                max={breakdown.grandTotal}
+                step={50}
+                placeholder="0"
+                value={discountInput}
+                onChange={(e) => setDiscountInput(e.target.value)}
+                className={styles.inputControl}
+              />
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <label htmlFor="checkout-discount-reason" className="form-label">
+                Discount Reason (Optional)
+              </label>
+              <input
+                id="checkout-discount-reason"
+                type="text"
+                placeholder="e.g., Loyal guest discount, Goodwill adjustment..."
+                value={discountReason}
+                onChange={(e) => setDiscountReason(e.target.value)}
+                className={styles.inputControl}
+              />
+            </div>
+          </div>
+        </div>
+
         {/* Final Totals & Settlement Confirmation Two-Column Grid */}
         <div className={styles.settlementGrid}>
           {/* Left: Total Calculation Ledger */}
@@ -589,18 +700,49 @@ export default function SingleReservationCheckOutPage() {
                 {breakdown.grandTotal.toLocaleString()} LKR
               </span>
             </div>
+            {breakdown.discountAmount > 0 && (
+              <>
+                <div className={styles.ledgerRow}>
+                  <span style={{ color: "#d97706", fontWeight: 600 }}>
+                    Less: Discount{discountReason.trim() ? ` (${discountReason.trim()})` : ""}
+                  </span>
+                  <span className={styles.ledgerColon}>:</span>
+                  <span className={styles.ledgerValue} style={{ color: "#d97706" }} id="checkout-discount-display">
+                    - {breakdown.discountAmount.toLocaleString()} LKR
+                  </span>
+                </div>
+                <div className={styles.ledgerRow}>
+                  <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                    Final Bill (After Discount)
+                  </span>
+                  <span className={styles.ledgerColon}>:</span>
+                  <span className={styles.ledgerValue} id="checkout-after-discount">
+                    {breakdown.finalBillAfterDiscount.toLocaleString()} LKR
+                  </span>
+                </div>
+              </>
+            )}
             <div className={styles.ledgerRow}>
-              <span style={{ color: "#16a34a", fontWeight: 600 }}>Less: Already Paid on Confirm</span>
+              <span style={{ color: "#16a34a", fontWeight: 600 }}>Less: Already Paid on Reserve</span>
               <span className={styles.ledgerColon}>:</span>
               <span className={styles.ledgerValue} style={{ color: "#16a34a" }}>
                 - {breakdown.alreadyPaidTotal.toLocaleString()} LKR
               </span>
             </div>
             <div className={`${styles.ledgerRow} ${styles.netPayableRow}`}>
-              <span>Balance Payable at Check-Out</span>
+              <span>Total to Pay at Check-Out</span>
               <span className={styles.ledgerColon}>:</span>
               <span className={styles.ledgerValue} style={{ color: "var(--primary-gold)" }} id="checkout-net-payable">
                 {breakdown.netPayableAtCheckout.toLocaleString()} LKR
+              </span>
+            </div>
+            <div className={`${styles.ledgerRow} ${styles.totalEarningRow}`} id="checkout-total-earning-row">
+              <span>
+                Total Paid / Earning (Reserve + Check-Out)
+              </span>
+              <span className={styles.ledgerColon}>:</span>
+              <span className={styles.ledgerValue} style={{ color: "#16a34a", fontSize: "1.02rem" }}>
+                {breakdown.totalPaidIncludingCheckout.toLocaleString()} LKR
               </span>
             </div>
           </div>

@@ -19,6 +19,8 @@ export async function POST(
   try {
     const body = await req.json();
     const includeServiceCharge = Boolean(body.includeServiceCharge);
+    const discountAmount = Math.max(0, Math.round(Number(body.discountAmount) || 0));
+    const discountReason = typeof body.discountReason === "string" ? body.discountReason : "";
     const settlementNote = typeof body.settlementNote === "string" ? body.settlementNote : "";
     const paymentCollected = body.paymentCollected !== false;
     const roomId = typeof body.roomId === "string" ? body.roomId : "";
@@ -43,7 +45,13 @@ export async function POST(
       );
     }
 
-    const breakdown = computeCheckoutBreakdown(target, bootstrap.rooms, includeServiceCharge);
+    const breakdown = computeCheckoutBreakdown(
+      target,
+      bootstrap.rooms,
+      includeServiceCharge,
+      undefined,
+      discountAmount
+    );
 
     // Partial / Single-Suite Release
     if (roomId) {
@@ -130,6 +138,12 @@ export async function POST(
 
     // Full Booking Check-Out
     const serviceTag = includeServiceCharge ? "+10% Service Charge" : "No Service Charge";
+    const discountTag =
+      breakdown.discountAmount > 0
+        ? ` · Discount: -${breakdown.discountAmount.toLocaleString()} LKR${
+            discountReason.trim() ? ` (${discountReason.trim()})` : ""
+          }`
+        : "";
     const noteSuffix = settlementNote.trim() ? ` (${settlementNote.trim()})` : "";
     const paymentTag = paymentCollected ? "Paid" : "Checked Out Without Payment";
 
@@ -144,6 +158,8 @@ export async function POST(
       });
     }
 
+    const totalEarned =
+      breakdown.alreadyPaidTotal + (paymentCollected ? breakdown.netPayableAtCheckout : 0);
     const isPaid = Boolean(target.payment_settled) || paymentCollected;
     const { error: checkoutErr } = await sb
       .from("bookings")
@@ -152,7 +168,7 @@ export async function POST(
         payment_settled: isPaid,
         special_requests: `${
           target.special_requests ? `${target.special_requests} · ` : ""
-        }[Checked Out: ${paymentTag} · ${serviceTag}${noteSuffix}]`,
+        }[Checked Out: ${paymentTag} · ${serviceTag}${discountTag} · Total Earned: ${totalEarned.toLocaleString()} LKR${noteSuffix}]`,
       })
       .eq("id", id);
 
