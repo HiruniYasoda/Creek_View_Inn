@@ -199,3 +199,65 @@ export interface HotelBookingSettings {
   hold_duration_hours: number;
   bank_accounts: BankAccountDetails[];
 }
+
+export type FinancePaymentMethod = "Cash" | "Card" | "Bank Transfer";
+
+export interface BudgetCategoryRow {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string | null;
+  monthly_limit: number;
+  sort_order: number;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface HotelExpenseRow {
+  id: string;
+  expense_date: string;
+  category_id?: string | null;
+  category_name: string;
+  vendor_payee: string;
+  amount: number;
+  payment_method: FinancePaymentMethod;
+  source: "petty_cash" | "direct_payment";
+  note?: string | null;
+  receipt_ref?: string | null;
+  recorded_by: string;
+  created_at: string;
+}
+
+export interface RecurringBillRow {
+  id: string;
+  title: string;
+  category_id?: string | null;
+  category_name: string;
+  vendor_payee: string;
+  default_amount: number;
+  frequency: "Monthly" | "Quarterly" | "Annual";
+  due_day: number;
+  next_due_date: string;
+  payment_method: FinancePaymentMethod;
+  last_paid_at?: string | null;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface PettyCashShiftRow {
+  id: string;
+  shift_date: string;
+  opening_float: number;
+  cash_collected: number;
+  cash_expenses: number;
+  expected_cash: number;
+  actual_counted_cash?: number | null;
+  variance?: number | null;
+  status: "open" | "closed";
+  opened_by: string;
+  closed_by?: string | null;
+  notes?: string | null;
+  opened_at: string;
+  closed_at?: string | null;
+}

@@ -121,7 +121,7 @@ function getLastTableY(doc: jsPDF, fallbackY: number): number {
 /**
  * Draws the standardized Creek View Inn official letterhead and report heading on page 1.
  */
-function drawOfficialLetterhead(
+export function drawOfficialLetterhead(
   doc: jsPDF,
   reportHeading: string,
   subHeading: string
@@ -170,7 +170,7 @@ function drawOfficialLetterhead(
 /**
  * Draws the legal verification signature footer with dotted signature line, Position, and Date Issued.
  */
-function drawSignatureBlock(doc: jsPDF, startY: number, referenceTag: string) {
+export function drawSignatureBlock(doc: jsPDF, startY: number, referenceTag: string) {
   const pageHeight = doc.internal.pageSize.getHeight();
   const pageWidth = doc.internal.pageSize.getWidth();
   const neededHeight = 46;
@@ -223,7 +223,7 @@ function drawSignatureBlock(doc: jsPDF, startY: number, referenceTag: string) {
   });
 }
 
-function attachPageFooters(doc: jsPDF) {
+export function attachPageFooters(doc: jsPDF) {
   const totalPages = doc.getNumberOfPages();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
