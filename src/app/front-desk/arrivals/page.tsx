@@ -10,11 +10,13 @@ import {
   BedDouble,
   CheckCircle2,
   Clock,
+  Eye,
   KeyRound,
   Pencil,
   ScanLine,
   Search,
   ShieldCheck,
+  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -98,6 +100,8 @@ export default function AwaitingArrivalsPage() {
   const [cancelTarget, setCancelTarget] = useState<FrontDeskReservationItem | null>(null);
   const [cancelReason, setCancelReason] = useState<"guest_cancelled" | "no_show">("no_show");
   const [cancelNote, setCancelNote] = useState("");
+  // Full arrival details / additional requirements popup state
+  const [showDetailTarget, setShowDetailTarget] = useState<FrontDeskReservationItem | null>(null);
 
   const allConfirmedArrivals = useMemo(
     () => orders.filter((o) => o.status === "confirmed"),
@@ -308,17 +312,14 @@ export default function AwaitingArrivalsPage() {
                   className={`${styles.arrivalRow} ${delayed ? styles.arrivalRowDelayed : ""}`}
                   id={`arrival-row-${arrival.booking_reference}`}
                 >
-                  {/* Guest & Verification Status Column */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.22rem", minWidth: "230px" }}>
+                  {/* Compact Guest & Quick Status Column */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.28rem", minWidth: "220px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
                       <span className={styles.refBadge}>{arrival.booking_reference}</span>
                       <strong style={{ color: "var(--text-primary)", fontSize: "0.98rem" }}>
                         {arrival.guest_name}
                       </strong>
                     </div>
-                    <span className={styles.metaText}>
-                      NIC: <strong>{arrival.guest_nic}</strong> · {arrival.guest_phone}
-                    </span>
 
                     <div className={styles.statusRow}>
                       {delayed && (
@@ -326,7 +327,7 @@ export default function AwaitingArrivalsPage() {
                           className={styles.delayedBadge}
                           id={`arrival-delayed-badge-${arrival.booking_reference}`}
                         >
-                          <AlertTriangle size={13} /> Delayed Check-In (Past 8:00 PM)
+                          <AlertTriangle size={12} /> Delayed Check-In
                         </span>
                       )}
 
@@ -335,14 +336,14 @@ export default function AwaitingArrivalsPage() {
                           className={styles.settledBadge}
                           id={`arrival-payment-settled-${arrival.booking_reference}`}
                         >
-                          <CheckCircle2 size={13} /> Payment Settled ({paymentInfo.paidRoomAmount.toLocaleString()} LKR)
+                          <CheckCircle2 size={12} /> Payment Settled
                         </span>
                       ) : (
                         <span
                           className={styles.awaitingPayBadge}
                           id={`arrival-payment-awaiting-${arrival.booking_reference}`}
                         >
-                          <Clock size={13} /> Awaiting Payment ({paymentInfo.remainingRoomDue.toLocaleString()} LKR)
+                          <Clock size={12} /> Awaiting Payment
                         </span>
                       )}
 
@@ -351,36 +352,29 @@ export default function AwaitingArrivalsPage() {
                           className={styles.nicVerifiedBadge}
                           id={`arrival-nic-verified-${arrival.booking_reference}`}
                         >
-                          <ShieldCheck size={13} /> NIC Scanned
+                          <ShieldCheck size={12} /> NIC Scanned
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Stay Summary Middle Column */}
-                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem", fontSize: "0.84rem", color: "var(--text-secondary)" }}>
+                  {/* Clean Stay Summary Middle Column */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.84rem", color: "var(--text-secondary)" }}>
                     <span>
                       <strong style={{ color: "var(--text-primary)" }}>
                         From {arrival.check_in} to {arrival.check_out}
                       </strong>{" "}
                       ({arrival.nights} {arrival.nights === 1 ? "Night" : "Nights"})
                     </span>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                      <BedDouble size={14} color="var(--primary-gold)" />
-                      <strong style={{ color: "var(--text-primary)" }}>{arrival.room_labels.join(", ")}</strong>
-                    </span>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                      <Users size={14} color="var(--primary-gold)" /> {arrival.guests_count} Visitors
-                    </span>
-                    <span
-                      style={{
-                        fontSize: "0.78rem",
-                        fontWeight: 600,
-                        color: delayed ? "#dc2626" : "var(--text-muted)",
-                      }}
-                    >
-                      Cutoff: {arrival.check_in} · 8:00 PM
-                    </span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.7rem", flexWrap: "wrap" }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+                        <BedDouble size={14} color="var(--primary-gold)" />
+                        <strong style={{ color: "var(--text-primary)" }}>{arrival.room_labels.join(", ")}</strong>
+                      </span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+                        <Users size={14} color="var(--primary-gold)" /> {arrival.guests_count} Visitors
+                      </span>
+                    </div>
                   </div>
 
                   {/* Actions Column: Payment Checkbox + Scan NIC + Edit + Confirm + Cancel/No-Show */}
@@ -410,6 +404,17 @@ export default function AwaitingArrivalsPage() {
                     )}
 
                     <div className={styles.actionButtonsRow}>
+                      <button
+                        type="button"
+                        onClick={() => setShowDetailTarget(arrival)}
+                        className={styles.eyeDetailBtn}
+                        title="Show booking details & additional requirements"
+                        aria-label={`Show booking details for ${arrival.booking_reference}`}
+                        id={`arrivals-show-details-btn-${arrival.booking_reference}`}
+                      >
+                        <Eye size={15} />
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => openScanModal(arrival)}
@@ -672,6 +677,203 @@ export default function AwaitingArrivalsPage() {
           </motion.div>
         </div>
       )}
+
+      {/* Full Booking Details & Additional Requirements Popup Modal */}
+      {showDetailTarget && (() => {
+        const detailPayment = getOrderPaymentOverview(showDetailTarget);
+        const detailDelayed = isArrivalDelayed(showDetailTarget, nowClock);
+        const hasMeals = (showDetailTarget.food_orders ?? []).length > 0;
+        const hasVehicles = (showDetailTarget.vehicle_reservations ?? []).length > 0;
+        const hasExtras = (showDetailTarget.additional_charges ?? []).length > 0;
+        const hasRequestsText = Boolean(showDetailTarget.special_requests?.trim());
+        const hasAnyRequirement = hasRequestsText || hasMeals || hasVehicles || hasExtras;
+
+        return (
+          <div
+            className={styles.modalOverlay}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="show-arrival-detail-title"
+            id="show-arrival-detail-backdrop"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+              className={`${styles.modalCard} ${styles.modalCardWide}`}
+              id="show-arrival-detail-modal"
+            >
+              <div className={styles.modalHeader}>
+                <div>
+                  <h3
+                    id="show-arrival-detail-title"
+                    style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.45rem" }}
+                  >
+                    <BedDouble size={18} color="var(--primary-gold)" />
+                    Arrival Details · {showDetailTarget.booking_reference}
+                  </h3>
+                  <p style={{ margin: "0.25rem 0 0", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+                    Guest contact, stay breakdown, payment status, and additional requirements.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDetailTarget(null)}
+                  className={styles.modalCloseBtn}
+                  aria-label="Close details dialog"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className={styles.detailBox}>
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>Guest Name</span>
+                  <span className={styles.detailColon}>:</span>
+                  <span className={styles.detailValue}>{showDetailTarget.guest_name}</span>
+                </div>
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>NIC / Passport</span>
+                  <span className={styles.detailColon}>:</span>
+                  <span className={styles.detailValue}>
+                    {showDetailTarget.guest_nic}{" "}
+                    {showDetailTarget.nic_verified ? "(Scanned & Verified ✓)" : "(Pending Scan)"}
+                  </span>
+                </div>
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>Phone / WhatsApp</span>
+                  <span className={styles.detailColon}>:</span>
+                  <span className={styles.detailValue}>{showDetailTarget.guest_phone}</span>
+                </div>
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>Email</span>
+                  <span className={styles.detailColon}>:</span>
+                  <span className={styles.detailValue}>{showDetailTarget.guest_email}</span>
+                </div>
+                {showDetailTarget.guest_address && (
+                  <div className={styles.detailRow}>
+                    <span className={styles.detailLabel}>Address</span>
+                    <span className={styles.detailColon}>:</span>
+                    <span className={styles.detailValue}>{showDetailTarget.guest_address}</span>
+                  </div>
+                )}
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>Stay Dates</span>
+                  <span className={styles.detailColon}>:</span>
+                  <span className={styles.detailValue}>
+                    From {showDetailTarget.check_in} to {showDetailTarget.check_out} ({showDetailTarget.nights}{" "}
+                    {showDetailTarget.nights === 1 ? "Night" : "Nights"})
+                  </span>
+                </div>
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>Arrival Cutoff</span>
+                  <span className={styles.detailColon}>:</span>
+                  <span
+                    className={styles.detailValue}
+                    style={{ color: detailDelayed ? "#dc2626" : "var(--text-primary)" }}
+                  >
+                    {showDetailTarget.check_in} · 8:00 PM{" "}
+                    {detailDelayed ? "(Delayed Check-In!)" : "(On Schedule)"}
+                  </span>
+                </div>
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>Rooms &amp; Guests</span>
+                  <span className={styles.detailColon}>:</span>
+                  <span className={styles.detailValue}>
+                    {showDetailTarget.room_labels.join(", ")} · {showDetailTarget.guests_count} Visitors
+                  </span>
+                </div>
+                <div className={styles.detailRow}>
+                  <span className={styles.detailLabel}>Payment Status</span>
+                  <span className={styles.detailColon}>:</span>
+                  <span
+                    className={styles.detailValue}
+                    style={{ color: detailPayment.isSettled ? "#16a34a" : "#b45309" }}
+                  >
+                    {detailPayment.isSettled
+                      ? `Payment Settled (${detailPayment.paidRoomAmount.toLocaleString()} LKR)`
+                      : `Awaiting Payment (${detailPayment.remainingRoomDue.toLocaleString()} LKR due)`}
+                  </span>
+                </div>
+                <div
+                  className={styles.detailRow}
+                  style={{ paddingTop: "0.55rem", marginTop: "0.2rem", borderTop: "1px dashed var(--border)" }}
+                >
+                  <span className={styles.detailLabel} style={{ fontWeight: 700, color: "var(--text-primary)" }}>
+                    Booking Total
+                  </span>
+                  <span className={styles.detailColon}>:</span>
+                  <span className={styles.detailValue} style={{ color: "var(--primary-gold)", fontSize: "1.02rem" }}>
+                    {showDetailTarget.total_price.toLocaleString()} LKR
+                  </span>
+                </div>
+              </div>
+
+              {/* Additional Requirements & Pre-Booked Extras */}
+              <div className={styles.reqAlertBox} id="arrival-additional-requirements-box">
+                <strong style={{ display: "flex", alignItems: "center", gap: "0.4rem", color: "var(--primary-gold)" }}>
+                  <Sparkles size={15} /> Additional Requirements &amp; Requests
+                </strong>
+
+                {!hasAnyRequirement ? (
+                  <span style={{ color: "var(--text-muted)" }}>
+                    No additional requirements or special requests recorded for this arrival.
+                  </span>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", color: "var(--text-primary)" }}>
+                    {hasRequestsText && (
+                      <div>
+                        <strong>Guest Request / Note:</strong> {showDetailTarget.special_requests}
+                      </div>
+                    )}
+                    {hasMeals && (
+                      <div>
+                        <strong>Pre-Ordered Meals ({showDetailTarget.food_orders!.length}):</strong>{" "}
+                        {showDetailTarget.food_orders!
+                          .map((f) => `${f.quantity}× ${f.item_name} (${f.room_label})`)
+                          .join(" · ")}
+                      </div>
+                    )}
+                    {hasVehicles && (
+                      <div>
+                        <strong>Pre-Booked Vehicles ({showDetailTarget.vehicle_reservations!.length}):</strong>{" "}
+                        {showDetailTarget.vehicle_reservations!
+                          .map((v) => `${v.model_name} (${v.duration_label})`)
+                          .join(" · ")}
+                      </div>
+                    )}
+                    {hasExtras && (
+                      <div>
+                        <strong>Additional Charges ({showDetailTarget.additional_charges!.length}):</strong>{" "}
+                        {showDetailTarget.additional_charges!
+                          .map((c) => `${c.reference} (${c.amount.toLocaleString()} LKR)`)
+                          .join(" · ")}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", flexWrap: "wrap" }}>
+                <Link
+                  href={`/front-desk/arrivals/${showDetailTarget.id}`}
+                  className="btn btn-secondary"
+                  style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+                >
+                  <Pencil size={14} /> Edit Arrival
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setShowDetailTarget(null)}
+                  className="btn btn-primary"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        );
+      })()}
 
       {/* Payment Confirmation Prompt if Confirm Check-In clicked while Awaiting Payment & unchecked */}
       <PaymentPromptModal
