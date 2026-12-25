@@ -50,8 +50,8 @@ export default function SingleReservationCheckOutPage() {
   const { orders, rooms, checkOutOrder } = useFrontDesk();
 
   const [includeServiceCharge, setIncludeServiceCharge] = useState(false);
+  const [includeDiscount, setIncludeDiscount] = useState(false);
   const [discountInput, setDiscountInput] = useState("");
-  const [discountReason, setDiscountReason] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash at Front Desk");
   const [settlementNote, setSettlementNote] = useState("");
   const [verifiedSettled, setVerifiedSettled] = useState(false);
@@ -64,7 +64,9 @@ export default function SingleReservationCheckOutPage() {
   const order = orders.find((o) => o.id === params.id);
 
   const parsedDiscount =
-    discountInput.trim() !== "" && Number.isFinite(Number(discountInput))
+    includeDiscount &&
+    discountInput.trim() !== "" &&
+    Number.isFinite(Number(discountInput))
       ? Math.max(0, Math.round(Number(discountInput)))
       : 0;
 
@@ -210,7 +212,6 @@ export default function SingleReservationCheckOutPage() {
       includeServiceCharge,
       serviceChargeAmount: breakdown.serviceChargeAmount,
       discountAmount: breakdown.discountAmount,
-      discountReason,
       netPaidNow: paidAmount,
       paymentMethod,
       note: settlementNote,
@@ -569,81 +570,73 @@ export default function SingleReservationCheckOutPage() {
           </button>
         </div>
 
-        {/* Manual Discount / Deduction Card (Minus Adjustments) */}
-        <div className={styles.discountBox}>
-          <div className={styles.discountHeaderRow}>
-            <div>
-              <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.95rem" }}>
-                Manual Discount / Deduction (− LKR)
-              </div>
-              <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "0.15rem" }}>
-                Subtract an optional hospitality or negotiated discount before finalizing Check-Out.
-              </div>
+        {/* Matching Horizontal Toggle Bar for Discount (Exact Value LKR) */}
+        <div
+          className={`${styles.serviceChargeToggleBox} ${
+            includeDiscount ? styles.serviceChargeToggleBoxActive : ""
+          }`}
+          style={{ marginTop: "-0.35rem" }}
+        >
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontWeight: 700, color: "var(--text-primary)", fontSize: "0.95rem" }}>
+              <Receipt size={16} color="var(--primary-gold)" />
+              Add Discount
             </div>
-
-            <div className={styles.discountPresetRow}>
-              <button
-                type="button"
-                onClick={() => setDiscountInput("")}
-                className={styles.presetPillBtn}
-                id="checkout-discount-clear-btn"
-              >
-                No Discount
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setDiscountInput(String(Math.round(breakdown.grandTotal * 0.05)))
-                }
-                className={styles.presetPillBtn}
-                id="checkout-discount-5-btn"
-              >
-                5% ({Math.round(breakdown.grandTotal * 0.05).toLocaleString()})
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setDiscountInput(String(Math.round(breakdown.grandTotal * 0.1)))
-                }
-                className={styles.presetPillBtn}
-                id="checkout-discount-10-btn"
-              >
-                10% ({Math.round(breakdown.grandTotal * 0.1).toLocaleString()})
-              </button>
+            <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "0.2rem" }}>
+              {includeDiscount && breakdown.discountAmount > 0
+                ? `Discount applied: − ${breakdown.discountAmount.toLocaleString()} LKR`
+                : "Discount toggled OFF (0 LKR deducted)"}
             </div>
           </div>
 
-          <div className={styles.discountInputsGrid}>
-            <div className={styles.fieldGroup}>
-              <label htmlFor="checkout-discount-amount" className="form-label">
-                Discount Amount (LKR)
-              </label>
-              <input
-                id="checkout-discount-amount"
-                type="number"
-                min={0}
-                max={breakdown.grandTotal}
-                step={50}
-                placeholder="0"
-                value={discountInput}
-                onChange={(e) => setDiscountInput(e.target.value)}
-                className={styles.inputControl}
-              />
-            </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", flexWrap: "wrap" }}>
+            {includeDiscount && (
+              <div style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                <input
+                  id="checkout-discount-amount"
+                  type="number"
+                  min={0}
+                  max={breakdown.grandTotal}
+                  step={50}
+                  placeholder="Amount"
+                  value={discountInput}
+                  onChange={(e) => setDiscountInput(e.target.value)}
+                  className={styles.inputControl}
+                  style={{ width: "125px", padding: "0.42rem 0.65rem", fontWeight: 700 }}
+                  aria-label="Discount amount in LKR"
+                  autoFocus
+                />
+                <span style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--text-primary)" }}>
+                  LKR
+                </span>
+              </div>
+            )}
 
-            <div className={styles.fieldGroup}>
-              <label htmlFor="checkout-discount-reason" className="form-label">
-                Discount Reason (Optional)
-              </label>
-              <input
-                id="checkout-discount-reason"
-                type="text"
-                placeholder="e.g., Loyal guest discount, Goodwill adjustment..."
-                value={discountReason}
-                onChange={(e) => setDiscountReason(e.target.value)}
-                className={styles.inputControl}
-              />
-            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={includeDiscount}
+              onClick={() => {
+                setIncludeDiscount((prev) => {
+                  const next = !prev;
+                  if (!next) setDiscountInput("");
+                  return next;
+                });
+              }}
+              className={`${styles.toggleSwitchBtn} ${
+                includeDiscount ? styles.toggleSwitchBtnActive : ""
+              }`}
+              id="checkout-discount-toggle"
+            >
+              <span
+                className={`${styles.switchTrack} ${
+                  includeDiscount ? styles.switchTrackActive : ""
+                }`}
+              >
+                <span className={styles.switchThumb} />
+              </span>
+              <span>{includeDiscount ? "Discount Added" : "Add Discount"}</span>
+            </button>
           </div>
         </div>
 
@@ -703,9 +696,7 @@ export default function SingleReservationCheckOutPage() {
             {breakdown.discountAmount > 0 && (
               <>
                 <div className={styles.ledgerRow}>
-                  <span style={{ color: "#d97706", fontWeight: 600 }}>
-                    Less: Discount{discountReason.trim() ? ` (${discountReason.trim()})` : ""}
-                  </span>
+                  <span style={{ color: "#d97706", fontWeight: 600 }}>Less: Discount</span>
                   <span className={styles.ledgerColon}>:</span>
                   <span className={styles.ledgerValue} style={{ color: "#d97706" }} id="checkout-discount-display">
                     - {breakdown.discountAmount.toLocaleString()} LKR
