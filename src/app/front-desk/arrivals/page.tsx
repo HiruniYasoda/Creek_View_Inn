@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
+  AlertTriangle,
   ArrowLeft,
+  Ban,
   BedDouble,
   CheckCircle2,
   Clock,
@@ -22,19 +24,67 @@ import { getOrderPaymentOverview } from "@/lib/frontDeskCheckout";
 import PaymentPromptModal from "@/components/front-desk/PaymentPromptModal";
 import styles from "./page.module.css";
 
+interface LocalClockSnapshot {
+  dateStr: string;
+  minutesOfDay: number;
+}
+
+const CHECK_IN_CUTOFF_MINUTES = 20 * 60; // 8:00 PM on check-in date
+
+/**
+ * Checks whether an unarrived confirmed guest has passed the 8:00 PM check-in cutoff
+ * on their scheduled check-in date (or is already past their check-in date).
+ */
+function isArrivalDelayed(
+  arrival: FrontDeskReservationItem,
+  clock: LocalClockSnapshot | null
+): boolean {
+  if (!clock) return false;
+  if (clock.dateStr > arrival.check_in) return true;
+  if (clock.dateStr === arrival.check_in && clock.minutesOfDay >= CHECK_IN_CUTOFF_MINUTES) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Dedicated Confirmed Arrivals (Awaiting Check-In) Queue Page (/front-desk/arrivals).
- * Supports the 4 arrival verification steps:
- * 1. Scan NIC / Passport
- * 2. Edit guest count, rooms, or dates on dedicated /front-desk/arrivals/[id] page
- * 3. Check settled status or mark awaiting payment checkbox
- * 4. Confirm Check-In (or choose Confirm Without Money via popup)
+ * Supports the complete reception workflow:
+ * 1. Delayed Check-In alerts in red when past 8:00 PM on check-in date
+ * 2. Scan NIC / Passport verification
+ * 3. Edit guest count, rooms, or dates on /front-desk/arrivals/[id]
+ * 4. Payment settled badge or awaiting checkbox + Confirm Without Money popup
+ * 5. Cancel / No-Show modal to release unoccupied suites back to inventory
  */
 export default function AwaitingArrivalsPage() {
-  const { orders, confirmCheckIn, verifyArrivalNic } = useFrontDesk();
+  const { orders, confirmCheckIn, verifyArrivalNic, cancelArrivalOrder } = useFrontDesk();
   const [searchQuery, setSearchQuery] = useState("");
+  const [delayedOnlyFilter, setDelayedOnlyFilter] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [feedbackIsError, setFeedbackIsError] = useState(false);
+
+  // Client-only live clock so 8:00 PM cutoff stays accurate without SSR mismatch
+  const [nowClock, setNowClock] = useState<LocalClockSnapshot | null>(null);
+
+  useEffect(() => {
+    const syncClock = () => {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      setNowClock({
+        dateStr: `${yyyy}-${mm}-${dd}`,
+        minutesOfDay: now.getHours() * 60 + now.getMinutes(),
+      });
+    };
+
+    const rafId = window.requestAnimationFrame(syncClock);
+    const interval = setInterval(syncClock, 60000);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      clearInterval(interval);
+    };
+  }, []);
 
   // Per-arrival "payment received" checkbox state (for Awaiting Payment rows)
   const [paymentCheckedByOrder, setPaymentCheckedByOrder] = useState<Record<string, boolean>>({});
@@ -44,11 +94,25 @@ export default function AwaitingArrivalsPage() {
   const [scanError, setScanError] = useState("");
   // Payment Prompt popup state when confirming check-in without checking payment
   const [promptOrder, setPromptOrder] = useState<FrontDeskReservationItem | null>(null);
+  // Cancel / No-Show modal state
+  const [cancelTarget, setCancelTarget] = useState<FrontDeskReservationItem | null>(null);
+  const [cancelReason, setCancelReason] = useState<"guest_cancelled" | "no_show">("no_show");
+  const [cancelNote, setCancelNote] = useState("");
+
+  const allConfirmedArrivals = useMemo(
+    () => orders.filter((o) => o.status === "confirmed"),
+    [orders]
+  );
+
+  const delayedCount = useMemo(
+    () => allConfirmedArrivals.filter((a) => isArrivalDelayed(a, nowClock)).length,
+    [allConfirmedArrivals, nowClock]
+  );
 
   const awaitingArrivals = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (o.status !== "confirmed") return false;
+    return allConfirmedArrivals.filter((o) => {
+      if (delayedOnlyFilter && !isArrivalDelayed(o, nowClock)) return false;
       if (!q) return true;
       return (
         o.guest_nic.toLowerCase().includes(q) ||
@@ -56,7 +120,7 @@ export default function AwaitingArrivalsPage() {
         o.guest_name.toLowerCase().includes(q)
       );
     });
-  }, [orders, searchQuery]);
+  }, [allConfirmedArrivals, delayedOnlyFilter, nowClock, searchQuery]);
 
   const executeCheckIn = (orderId: string, paymentCollected: boolean) => {
     const res = confirmCheckIn(orderId, { paymentCollected });
@@ -73,7 +137,6 @@ export default function AwaitingArrivalsPage() {
       return;
     }
 
-    // Payment not settled & checkbox not ticked -> open mandatory money confirmation popup
     setPromptOrder(arrival);
   };
 
@@ -97,6 +160,22 @@ export default function AwaitingArrivalsPage() {
     setScanTarget(null);
   };
 
+  const openCancelModal = (arrival: FrontDeskReservationItem) => {
+    const delayed = isArrivalDelayed(arrival, nowClock);
+    setCancelTarget(arrival);
+    setCancelReason(delayed ? "no_show" : "guest_cancelled");
+    setCancelNote("");
+  };
+
+  const handleConfirmCancelArrival = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelTarget) return;
+    const res = cancelArrivalOrder(cancelTarget.id, cancelReason, cancelNote);
+    setFeedbackIsError(!res.ok);
+    setFeedbackMsg(res.message);
+    setCancelTarget(null);
+  };
+
   const promptOverview = promptOrder ? getOrderPaymentOverview(promptOrder) : null;
 
   return (
@@ -109,7 +188,7 @@ export default function AwaitingArrivalsPage() {
           </Link>
           <h1 className={styles.pageTitle}>Confirmed Arrivals (Awaiting Check-In)</h1>
           <p className={styles.pageSubtitle}>
-            Scan guest NIC/Passport, edit room or guest count if needed, verify payment status, and confirm check-in.
+            Scan guest NIC/Passport, edit room or guest count if needed, track 8:00 PM check-in cutoff, confirm check-in, or mark No-Show / Cancel.
           </p>
         </div>
 
@@ -153,13 +232,28 @@ export default function AwaitingArrivalsPage() {
       {/* Horizontal Arrivals Queue Container */}
       <section className={styles.arrivalsCard} aria-label="Confirmed arrivals queue">
         <div className={styles.cardTopRow}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", flexWrap: "wrap" }}>
             <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "var(--text-primary)", display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
               <Clock size={18} color="var(--primary-gold)" /> Awaiting Guest Arrival
             </h2>
             <span className={styles.countPill} id="arrivals-count-pill">
-              {awaitingArrivals.length} Awaiting Check-In
+              {allConfirmedArrivals.length} Awaiting Check-In
             </span>
+
+            {delayedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setDelayedOnlyFilter((prev) => !prev)}
+                className={`${styles.delayedFilterBtn} ${
+                  delayedOnlyFilter ? styles.delayedFilterBtnActive : ""
+                }`}
+                title="Filter delayed check-ins past 8:00 PM cutoff"
+                id="arrivals-delayed-filter-btn"
+              >
+                <AlertTriangle size={13} />
+                {delayedCount} Delayed Check-In{delayedCount === 1 ? "" : "s"} (Past 8:00 PM)
+              </button>
+            )}
           </div>
 
           <div className={styles.searchWrap}>
@@ -177,17 +271,33 @@ export default function AwaitingArrivalsPage() {
 
         {awaitingArrivals.length === 0 ? (
           <div className={styles.emptyNotice}>
-            All confirmed arrivals have already checked in. Visit{" "}
-            <Link href="/front-desk/check-in" style={{ color: "var(--primary-gold)", fontWeight: 700 }}>
-              Stay-In Management
-            </Link>{" "}
-            to manage currently in-house guests.
+            {delayedOnlyFilter ? (
+              <>
+                No delayed check-ins match your search.{" "}
+                <button
+                  type="button"
+                  onClick={() => setDelayedOnlyFilter(false)}
+                  style={{ background: "none", border: "none", color: "var(--primary-gold)", fontWeight: 700, cursor: "pointer" }}
+                >
+                  Show all awaiting arrivals
+                </button>
+              </>
+            ) : (
+              <>
+                All confirmed arrivals have been handled. Visit{" "}
+                <Link href="/front-desk/check-in" style={{ color: "var(--primary-gold)", fontWeight: 700 }}>
+                  Stay-In Management
+                </Link>{" "}
+                to manage currently in-house guests.
+              </>
+            )}
           </div>
         ) : (
           <div className={styles.arrivalsList}>
             {awaitingArrivals.map((arrival) => {
               const paymentInfo = getOrderPaymentOverview(arrival);
               const isPayChecked = Boolean(paymentCheckedByOrder[arrival.id]);
+              const delayed = isArrivalDelayed(arrival, nowClock);
 
               return (
                 <motion.article
@@ -195,11 +305,11 @@ export default function AwaitingArrivalsPage() {
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.2 }}
-                  className={styles.arrivalRow}
+                  className={`${styles.arrivalRow} ${delayed ? styles.arrivalRowDelayed : ""}`}
                   id={`arrival-row-${arrival.booking_reference}`}
                 >
                   {/* Guest & Verification Status Column */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.22rem", minWidth: "240px" }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.22rem", minWidth: "230px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
                       <span className={styles.refBadge}>{arrival.booking_reference}</span>
                       <strong style={{ color: "var(--text-primary)", fontSize: "0.98rem" }}>
@@ -211,6 +321,15 @@ export default function AwaitingArrivalsPage() {
                     </span>
 
                     <div className={styles.statusRow}>
+                      {delayed && (
+                        <span
+                          className={styles.delayedBadge}
+                          id={`arrival-delayed-badge-${arrival.booking_reference}`}
+                        >
+                          <AlertTriangle size={13} /> Delayed Check-In (Past 8:00 PM)
+                        </span>
+                      )}
+
                       {paymentInfo.isSettled ? (
                         <span
                           className={styles.settledBadge}
@@ -239,7 +358,7 @@ export default function AwaitingArrivalsPage() {
                   </div>
 
                   {/* Stay Summary Middle Column */}
-                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.85rem", fontSize: "0.84rem", color: "var(--text-secondary)" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem", fontSize: "0.84rem", color: "var(--text-secondary)" }}>
                     <span>
                       <strong style={{ color: "var(--text-primary)" }}>
                         From {arrival.check_in} to {arrival.check_out}
@@ -253,9 +372,18 @@ export default function AwaitingArrivalsPage() {
                     <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
                       <Users size={14} color="var(--primary-gold)" /> {arrival.guests_count} Visitors
                     </span>
+                    <span
+                      style={{
+                        fontSize: "0.78rem",
+                        fontWeight: 600,
+                        color: delayed ? "#dc2626" : "var(--text-muted)",
+                      }}
+                    >
+                      Cutoff: {arrival.check_in} · 8:00 PM
+                    </span>
                   </div>
 
-                  {/* Actions Column: Payment Checkbox (when awaiting) + Scan NIC + Edit Page + Confirm Check-In */}
+                  {/* Actions Column: Payment Checkbox + Scan NIC + Edit + Confirm + Cancel/No-Show */}
                   <div className={styles.actionsColumn}>
                     {!paymentInfo.isSettled && (
                       <label
@@ -287,33 +415,31 @@ export default function AwaitingArrivalsPage() {
                         onClick={() => openScanModal(arrival)}
                         className="btn btn-secondary"
                         style={{
-                          padding: "0.52rem 0.95rem",
-                          fontSize: "0.84rem",
+                          padding: "0.48rem 0.85rem",
+                          fontSize: "0.8rem",
                           display: "inline-flex",
                           alignItems: "center",
-                          gap: "0.4rem",
-                          whiteSpace: "nowrap",
+                          gap: "0.35rem",
                         }}
                         id={`arrivals-scan-nic-btn-${arrival.booking_reference}`}
                       >
-                        <ScanLine size={15} /> {arrival.nic_verified ? "Re-Scan NIC" : "Scan NIC"}
+                        <ScanLine size={14} /> {arrival.nic_verified ? "Re-Scan NIC" : "Scan NIC"}
                       </button>
 
                       <Link
                         href={`/front-desk/arrivals/${arrival.id}`}
                         className="btn btn-secondary"
                         style={{
-                          padding: "0.52rem 0.95rem",
-                          fontSize: "0.84rem",
+                          padding: "0.48rem 0.85rem",
+                          fontSize: "0.8rem",
                           display: "inline-flex",
                           alignItems: "center",
-                          gap: "0.4rem",
-                          whiteSpace: "nowrap",
+                          gap: "0.35rem",
                           textDecoration: "none",
                         }}
                         id={`arrivals-edit-btn-${arrival.booking_reference}`}
                       >
-                        <Pencil size={15} /> Edit
+                        <Pencil size={14} /> Edit
                       </Link>
 
                       <button
@@ -321,16 +447,32 @@ export default function AwaitingArrivalsPage() {
                         onClick={() => handleConfirmClick(arrival)}
                         className="btn btn-primary"
                         style={{
-                          padding: "0.52rem 1.05rem",
-                          fontSize: "0.84rem",
+                          padding: "0.48rem 0.95rem",
+                          fontSize: "0.8rem",
                           display: "inline-flex",
                           alignItems: "center",
-                          gap: "0.4rem",
-                          whiteSpace: "nowrap",
+                          gap: "0.35rem",
                         }}
                         id={`arrivals-confirm-btn-${arrival.booking_reference}`}
                       >
-                        <CheckCircle2 size={15} /> Confirm Check-In
+                        <CheckCircle2 size={14} /> Confirm Check-In
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openCancelModal(arrival)}
+                        className="btn btn-secondary"
+                        style={{
+                          padding: "0.48rem 0.8rem",
+                          fontSize: "0.8rem",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          color: "#dc2626",
+                        }}
+                        id={`arrivals-cancel-noshow-btn-${arrival.booking_reference}`}
+                      >
+                        <Ban size={14} /> Cancel / No-Show
                       </button>
                     </div>
                   </div>
@@ -424,6 +566,106 @@ export default function AwaitingArrivalsPage() {
                   id="scan-nic-verify-submit-btn"
                 >
                   <ShieldCheck size={15} /> Verify &amp; Mark Scanned
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Cancel / Mark No-Show Confirmation Modal */}
+      {cancelTarget && (
+        <div
+          className={styles.modalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-arrival-modal-title"
+          id="cancel-arrival-modal-backdrop"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+            className={styles.modalCard}
+            id="cancel-arrival-modal"
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3
+                  id="cancel-arrival-modal-title"
+                  style={{ margin: 0, fontSize: "1.08rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.45rem", color: "#dc2626" }}
+                >
+                  <Ban size={18} />
+                  Cancel / Mark No-Show · {cancelTarget.booking_reference}
+                </h3>
+                <p style={{ margin: "0.25rem 0 0", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+                  Cancel {cancelTarget.guest_name}&apos;s arrival and immediately release{" "}
+                  <strong>{cancelTarget.room_labels.join(", ")}</strong> back into Available inventory.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className={styles.modalCloseBtn}
+                aria-label="Close cancel dialog"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmCancelArrival} style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+              <div className={styles.reasonToggleRow}>
+                <button
+                  type="button"
+                  onClick={() => setCancelReason("no_show")}
+                  className={`${styles.reasonToggleBtn} ${
+                    cancelReason === "no_show" ? styles.reasonToggleBtnActive : ""
+                  }`}
+                  id="cancel-reason-noshow-btn"
+                >
+                  No-Show (Past 8:00 PM / Did Not Arrive)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCancelReason("guest_cancelled")}
+                  className={`${styles.reasonToggleBtn} ${
+                    cancelReason === "guest_cancelled" ? styles.reasonToggleBtnActive : ""
+                  }`}
+                  id="cancel-reason-guest-btn"
+                >
+                  Guest Cancelled
+                </button>
+              </div>
+
+              <div>
+                <label htmlFor="cancel-arrival-note" className="form-label">
+                  Front Desk Remark (Optional)
+                </label>
+                <input
+                  id="cancel-arrival-note"
+                  type="text"
+                  value={cancelNote}
+                  onChange={(e) => setCancelNote(e.target.value)}
+                  placeholder="e.g., Called guest twice after 8:00 PM — unreachable"
+                  className={styles.modalInput}
+                />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setCancelTarget(null)}
+                  className="btn btn-secondary"
+                >
+                  Keep Booking
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-danger"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+                  id="confirm-cancel-arrival-btn"
+                >
+                  <Ban size={15} /> Confirm &amp; Release Room
                 </button>
               </div>
             </form>

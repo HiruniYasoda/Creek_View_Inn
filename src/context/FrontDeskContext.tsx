@@ -56,6 +56,11 @@ interface FrontDeskContextValue {
     orderId: string,
     options?: { paymentCollected?: boolean }
   ) => ActionResult;
+  cancelArrivalOrder: (
+    orderId: string,
+    reasonType: "guest_cancelled" | "no_show",
+    note?: string
+  ) => ActionResult;
   checkOutRoom: (roomId: string, paymentCollected?: boolean) => ActionResult;
   checkOutOrder: (orderId: string, settlement: CheckOutSettlementPayload) => ActionResult;
   cancelAllForRoom: (roomId: string) => ActionResult;
@@ -663,6 +668,47 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  // Cancel a confirmed arrival (Guest Cancelled or No-Show past 8:00 PM) and release its suites
+  const cancelArrivalOrder = (
+    orderId: string,
+    reasonType: "guest_cancelled" | "no_show",
+    note?: string
+  ): ActionResult => {
+    const target = orders.find((o) => o.id === orderId);
+    if (!target) return { ok: false, message: "Reservation not found." };
+    if (target.status !== "confirmed") {
+      return { ok: false, message: "Only confirmed arrivals can be cancelled or marked No-Show." };
+    }
+
+    const reasonLabel =
+      reasonType === "no_show"
+        ? "Marked No-Show (Did not arrive before 8:00 PM cutoff)"
+        : "Guest Cancelled prior to check-in";
+    const extraNote = note?.trim() ? ` · ${note.trim()}` : "";
+
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              status: "cancelled",
+              auto_expired: false,
+              special_requests: `${
+                order.special_requests ? `${order.special_requests} · ` : ""
+              }[${reasonLabel}${extraNote}]`,
+            }
+          : order
+      )
+    );
+
+    return {
+      ok: true,
+      message: `${target.booking_reference} (${target.guest_name}) ${
+        reasonType === "no_show" ? "marked No-Show" : "cancelled"
+      } — ${target.room_labels.join(", ")} released back to Available.`,
+    };
+  };
+
   // Check out guest from an occupied suite and immediately return it to Available
   const checkOutRoom = (roomId: string, paymentCollected = true): ActionResult => {
     const suite = PREVIEW_FRONT_DESK_ROOMS.find((r) => r.id === roomId);
@@ -1220,6 +1266,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         verifyArrivalNic,
         updateArrivalBooking,
         confirmCheckIn,
+        cancelArrivalOrder,
         checkOutRoom,
         checkOutOrder,
         cancelAllForRoom,

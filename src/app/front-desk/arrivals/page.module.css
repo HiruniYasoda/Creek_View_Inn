@@ -145,6 +145,73 @@
   box-shadow: var(--shadow-sm);
 }
 
+.arrivalRowDelayed {
+  border-color: rgba(220, 38, 38, 0.45);
+  background-color: rgba(220, 38, 38, 0.04);
+}
+
+.arrivalRowDelayed:hover {
+  border-color: #dc2626;
+}
+
+.delayedFilterBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.85rem;
+  border-radius: var(--radius-full);
+  background-color: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: #dc2626;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.delayedFilterBtnActive {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.delayedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.24rem 0.7rem;
+  border-radius: var(--radius-full);
+  background-color: rgba(220, 38, 38, 0.12);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: #dc2626;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.reasonToggleRow {
+  display: flex;
+  gap: 0.55rem;
+}
+
+.reasonToggleBtn {
+  flex: 1;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.reasonToggleBtnActive {
+  border-color: #dc2626;
+  background-color: rgba(220, 38, 38, 0.1);
+  color: #dc2626;
+}
+
 .refBadge {
   display: inline-block;
   width: fit-content;
@@ -232,8 +299,19 @@
 .actionButtonsRow {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+}
+
+.actionButtonsRow button,
+.actionButtonsRow a {
+  white-space: nowrap;
+}
+
+@media (max-width: 1024px) {
+  .actionButtonsRow {
+    flex-wrap: wrap;
+  }
 }
 
 .payCheckLabel {
