@@ -235,26 +235,27 @@ ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vehicle_bookings ENABLE ROW LEVEL SECURITY;
 
 DO $$
-DECLARE
-  tbl TEXT;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY[
-    'booking_rooms',
-    'booking_payments',
-    'booking_food_orders',
-    'booking_additional_charges',
-    'front_desk_notifications',
-    'push_subscriptions',
-    'vehicle_bookings'
-  ]
-  LOOP
-    EXECUTE format('DROP POLICY IF EXISTS "Allow front desk operations on %s" ON public.%I', tbl, tbl);
-    EXECUTE format(
-      'CREATE POLICY "Allow front desk operations on %s" ON public.%I FOR ALL USING (true) WITH CHECK (true)',
-      tbl,
-      tbl
-    );
-  END LOOP;
+  DROP POLICY IF EXISTS "Allow front desk operations on booking_rooms" ON public.booking_rooms;
+  CREATE POLICY "Allow front desk operations on booking_rooms" ON public.booking_rooms FOR ALL USING (true) WITH CHECK (true);
+
+  DROP POLICY IF EXISTS "Allow front desk operations on booking_payments" ON public.booking_payments;
+  CREATE POLICY "Allow front desk operations on booking_payments" ON public.booking_payments FOR ALL USING (true) WITH CHECK (true);
+
+  DROP POLICY IF EXISTS "Allow front desk operations on booking_food_orders" ON public.booking_food_orders;
+  CREATE POLICY "Allow front desk operations on booking_food_orders" ON public.booking_food_orders FOR ALL USING (true) WITH CHECK (true);
+
+  DROP POLICY IF EXISTS "Allow front desk operations on booking_additional_charges" ON public.booking_additional_charges;
+  CREATE POLICY "Allow front desk operations on booking_additional_charges" ON public.booking_additional_charges FOR ALL USING (true) WITH CHECK (true);
+
+  DROP POLICY IF EXISTS "Allow front desk operations on front_desk_notifications" ON public.front_desk_notifications;
+  CREATE POLICY "Allow front desk operations on front_desk_notifications" ON public.front_desk_notifications FOR ALL USING (true) WITH CHECK (true);
+
+  DROP POLICY IF EXISTS "Allow front desk operations on push_subscriptions" ON public.push_subscriptions;
+  CREATE POLICY "Allow front desk operations on push_subscriptions" ON public.push_subscriptions FOR ALL USING (true) WITH CHECK (true);
+
+  DROP POLICY IF EXISTS "Allow front desk operations on vehicle_bookings" ON public.vehicle_bookings;
+  CREATE POLICY "Allow front desk operations on vehicle_bookings" ON public.vehicle_bookings FOR ALL USING (true) WITH CHECK (true);
 END $$;
 
 -- ============================================================================
