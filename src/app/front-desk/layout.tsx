@@ -1,7 +1,7 @@
 import React from "react";
 import FrontDeskNavbar from "@/components/front-desk/FrontDeskNavbar";
 import FrontDeskAuthGuard from "@/components/front-desk/FrontDeskAuthGuard";
-import FrontDeskDbBanner from "@/components/front-desk/FrontDeskDbBanner";
+import FrontDeskDbBanner, { FrontDeskHydrationGate } from "@/components/front-desk/FrontDeskDbBanner";
 import { FrontDeskToastViewport } from "@/components/front-desk/FrontDeskNotificationCenter";
 import { FrontDeskProvider } from "@/context/FrontDeskContext";
 
@@ -28,7 +28,7 @@ export default function FrontDeskLayout({
           <FrontDeskNavbar />
           <FrontDeskDbBanner />
           <main style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "2rem 1.25rem 4rem" }}>
-            {children}
+            <FrontDeskHydrationGate>{children}</FrontDeskHydrationGate>
           </main>
           <FrontDeskToastViewport />
         </FrontDeskProvider>

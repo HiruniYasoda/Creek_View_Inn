@@ -189,20 +189,16 @@ const INITIAL_PREVIEW_NOTIFICATIONS: FrontDeskNotificationItem[] = [
 ];
 
 export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
-  const [baseRooms, setBaseRooms] = useState<FrontDeskRoomItem[]>(PREVIEW_FRONT_DESK_ROOMS);
-  const [orders, setOrders] = useState<FrontDeskReservationItem[]>(PREVIEW_RESERVATIONS);
-  const [vehicleRequests, setVehicleRequests] =
-    useState<FrontDeskVehicleRequestItem[]>(PREVIEW_VEHICLE_REQUESTS);
-  const [menuCatalog, setMenuCatalog] = useState<FrontDeskMenuCatalogItem[]>(PREVIEW_MENU_CATALOG);
-  const [fleetVehicles, setFleetVehicles] =
-    useState<FrontDeskFleetVehicleItem[]>(PREVIEW_FLEET_VEHICLES);
+  const [baseRooms, setBaseRooms] = useState<FrontDeskRoomItem[]>([]);
+  const [orders, setOrders] = useState<FrontDeskReservationItem[]>([]);
+  const [vehicleRequests, setVehicleRequests] = useState<FrontDeskVehicleRequestItem[]>([]);
+  const [menuCatalog, setMenuCatalog] = useState<FrontDeskMenuCatalogItem[]>([]);
+  const [fleetVehicles, setFleetVehicles] = useState<FrontDeskFleetVehicleItem[]>([]);
   const [settings, setSettings] = useState<FrontDeskSettingsPreview>(DEFAULT_FRONT_DESK_SETTINGS);
   const [dbReady, setDbReady] = useState<boolean>(false);
   const [isHydrating, setIsHydrating] = useState<boolean>(true);
   const [migrationMissingTables, setMigrationMissingTables] = useState<string[]>([]);
-  const [notifications, setNotifications] = useState<FrontDeskNotificationItem[]>(
-    INITIAL_PREVIEW_NOTIFICATIONS
-  );
+  const [notifications, setNotifications] = useState<FrontDeskNotificationItem[]>([]);
   const [activeToast, setActiveToast] = useState<FrontDeskNotificationItem | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dbReadyRef = useRef<boolean>(false);
@@ -219,26 +215,42 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const loadPreviewFallback = useCallback(() => {
+    setDbReady(false);
+    setBaseRooms((prev) => (prev.length > 0 ? prev : PREVIEW_FRONT_DESK_ROOMS));
+    setOrders((prev) => (prev.length > 0 ? prev : PREVIEW_RESERVATIONS));
+    setVehicleRequests((prev) => (prev.length > 0 ? prev : PREVIEW_VEHICLE_REQUESTS));
+    setMenuCatalog((prev) => (prev.length > 0 ? prev : PREVIEW_MENU_CATALOG));
+    setFleetVehicles((prev) => (prev.length > 0 ? prev : PREVIEW_FLEET_VEHICLES));
+    setNotifications((prev) => (prev.length > 0 ? prev : INITIAL_PREVIEW_NOTIFICATIONS));
+  }, []);
+
   const refreshFromServer = useCallback(async () => {
     try {
       const res = await fetch("/api/front-desk/bootstrap", {
         cache: "no-store",
       });
       if (!res.ok) {
+        loadPreviewFallback();
         setIsHydrating(false);
         return;
       }
       const data = await res.json();
       if (!data?.ok) {
+        loadPreviewFallback();
         setIsHydrating(false);
         return;
       }
 
       if (Array.isArray(data.menuCatalog) && data.menuCatalog.length > 0) {
         setMenuCatalog(data.menuCatalog);
+      } else {
+        setMenuCatalog(PREVIEW_MENU_CATALOG);
       }
       if (Array.isArray(data.fleetVehicles) && data.fleetVehicles.length > 0) {
         setFleetVehicles(data.fleetVehicles);
+      } else {
+        setFleetVehicles(PREVIEW_FLEET_VEHICLES);
       }
       if (data.settings) {
         setSettings(data.settings);
@@ -247,30 +259,23 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       if (data.dbReady) {
         setDbReady(true);
         setMigrationMissingTables([]);
-        if (Array.isArray(data.rooms) && data.rooms.length > 0) {
-          setBaseRooms(data.rooms);
-        }
-        if (Array.isArray(data.orders)) {
-          setOrders(data.orders);
-        }
-        if (Array.isArray(data.vehicleRequests)) {
-          setVehicleRequests(data.vehicleRequests);
-        }
-        if (Array.isArray(data.notifications)) {
-          setNotifications(data.notifications);
-        }
+        setBaseRooms(Array.isArray(data.rooms) ? data.rooms : []);
+        setOrders(Array.isArray(data.orders) ? data.orders : []);
+        setVehicleRequests(Array.isArray(data.vehicleRequests) ? data.vehicleRequests : []);
+        setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
       } else {
-        setDbReady(false);
+        loadPreviewFallback();
         setMigrationMissingTables(
           Array.isArray(data.migrationMissingTables) ? data.migrationMissingTables : []
         );
       }
     } catch (err) {
       console.warn("FrontDesk bootstrap sync skipped (preview fallback active):", err);
+      loadPreviewFallback();
     } finally {
       setIsHydrating(false);
     }
-  }, []);
+  }, [loadPreviewFallback]);
 
   // Initial hydration from Next.js API + Supabase
   useEffect(() => {

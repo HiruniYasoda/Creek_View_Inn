@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Database, RefreshCw, X } from "lucide-react";
+import React, { useState } from "react";
+import { Database, Loader2, RefreshCw, X } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 
 /**
@@ -82,4 +82,36 @@ export default function FrontDeskDbBanner() {
       </div>
     </div>
   );
+}
+
+/**
+ * Waits for the initial live Supabase bootstrap before rendering page bodies,
+ * preventing any mock-data flash or transient [id] "Not Found" state on load.
+ */
+export function FrontDeskHydrationGate({ children }: { children: React.ReactNode }) {
+  const { isHydrating } = useFrontDesk();
+
+  if (isHydrating) {
+    return (
+      <div
+        style={{
+          minHeight: "48vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "0.75rem",
+          color: "var(--text-muted)",
+          fontSize: "0.92rem",
+        }}
+        role="status"
+        aria-live="polite"
+      >
+        <Loader2 size={26} color="var(--primary-gold)" className="animate-spin" />
+        <span>Syncing live Front Desk data...</span>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
 }
