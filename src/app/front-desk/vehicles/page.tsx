@@ -27,6 +27,7 @@ import {
   type VehicleRequestQueueStatus,
 } from "@/components/front-desk/frontDeskTypes";
 import PaymentPromptModal from "@/components/front-desk/PaymentPromptModal";
+import NicScanModal from "@/components/front-desk/NicScanModal";
 import styles from "./page.module.css";
 
 type PendingVehiclePrompt =
@@ -63,8 +64,6 @@ export default function FrontDeskVehiclesPage() {
 
   // NIC / License Scan modal state
   const [scanTarget, setScanTarget] = useState<FrontDeskVehicleRequestItem | null>(null);
-  const [scannedNicValue, setScannedNicValue] = useState("");
-  const [scanError, setScanError] = useState("");
 
   // Full details Eye popup state
   const [viewDetailTarget, setViewDetailTarget] = useState<FrontDeskVehicleRequestItem | null>(null);
@@ -158,19 +157,11 @@ export default function FrontDeskVehiclesPage() {
   // NIC Scanner modal handlers
   const openScanModal = (item: FrontDeskVehicleRequestItem) => {
     setScanTarget(item);
-    setScannedNicValue(item.customer_nic);
-    setScanError("");
   };
 
-  const handleVerifyScanSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleVerifyScanSubmit = (scannedValue: string) => {
     if (!scanTarget) return;
-    const clean = scannedNicValue.trim();
-    if (!clean) {
-      setScanError("Please enter or scan the renter's NIC / Driving License number.");
-      return;
-    }
-    handleAction(verifyVehicleNic(scanTarget.id, clean));
+    handleAction(verifyVehicleNic(scanTarget.id, scannedValue));
     setScanTarget(null);
   };
 
@@ -600,76 +591,17 @@ export default function FrontDeskVehiclesPage() {
         )}
       </section>
 
-      {/* Scan NIC / Driving License Modal */}
-      {scanTarget && (
-        <div className={styles.modalOverlay} role="dialog" aria-modal="true" id="veh-scan-nic-backdrop">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
-            className={styles.modalCard}
-            id="veh-scan-nic-modal"
-          >
-            <div className={styles.modalHeader}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: "1.06rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                  <ScanLine size={18} color="var(--primary-gold)" />
-                  Scan NIC / Driving License · {scanTarget.rental_number}
-                </h3>
-                <p style={{ margin: "0.25rem 0 0", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                  Verify {scanTarget.customer_name}&apos;s NIC, Passport, or Driving License before vehicle handover.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setScanTarget(null)}
-                className={styles.modalCloseBtn}
-                aria-label="Close modal"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={handleVerifyScanSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
-              <div style={{ fontSize: "0.82rem", padding: "0.65rem 0.85rem", borderRadius: "var(--radius-sm)", backgroundColor: "var(--bg-secondary)", border: "1px solid var(--border)" }}>
-                Registered ID: <strong>{scanTarget.customer_nic}</strong>
-              </div>
-
-              <div className={styles.fieldGroup}>
-                <label htmlFor="veh-scanned-nic-input" className="form-label">
-                  Scanned / Verified ID Number
-                </label>
-                <input
-                  id="veh-scanned-nic-input"
-                  type="text"
-                  value={scannedNicValue}
-                  onChange={(e) => {
-                    setScannedNicValue(e.target.value);
-                    if (scanError) setScanError("");
-                  }}
-                  className={styles.modalInput}
-                  autoFocus
-                />
-              </div>
-
-              {scanError && (
-                <div style={{ fontSize: "0.82rem", color: "#dc2626", fontWeight: 600 }}>
-                  {scanError}
-                </div>
-              )}
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
-                <button type="button" onClick={() => setScanTarget(null)} className="btn btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" id="veh-scan-nic-save-btn">
-                  <ShieldCheck size={15} /> Verify &amp; Mark Scanned
-                </button>
-              </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
+      {/* Shared NIC / Driving License Scanner Modal */}
+      <NicScanModal
+        isOpen={scanTarget !== null}
+        title={`Scan NIC / Driving License · ${scanTarget?.rental_number || ""}`}
+        subtitle={`Verify ${scanTarget?.customer_name || "renter"}'s NIC, Passport, or Driving License before vehicle handover.`}
+        registeredId={scanTarget?.customer_nic || ""}
+        inputLabel="Scanned / Verified ID Number"
+        idPrefix="veh-nic-scan"
+        onClose={() => setScanTarget(null)}
+        onVerify={handleVerifyScanSubmit}
+      />
 
       {/* Book New Vehicle Rental Modal */}
       {showBookModal && (

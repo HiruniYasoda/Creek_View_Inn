@@ -59,11 +59,14 @@ export default function QuickAvailabilityFilter({
   const [statusFilter, setStatusFilter] = useState<"all" | RoomLiveStatus>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | "Double Room" | "Family Room">("all");
 
-  // Initialize Check-In to Today cleanly inside useEffect to prevent SSR date hydration mismatch
+  // Initialize Check-In to Today cleanly inside an animation frame callback to prevent SSR date hydration mismatch
   useEffect(() => {
-    const today = new Date().toISOString().split("T")[0];
-    setTodayStr(today);
-    setCheckInDate(today);
+    const rafId = window.requestAnimationFrame(() => {
+      const today = new Date().toISOString().split("T")[0];
+      setTodayStr(today);
+      setCheckInDate(today);
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
   // Update Check-In; clearing Check-In automatically clears Check-Out so Check-Out cannot filter alone

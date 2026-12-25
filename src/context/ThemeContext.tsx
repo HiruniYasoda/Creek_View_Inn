@@ -14,23 +14,24 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("light");
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // 1. Get saved theme or system theme preference
-    const savedTheme = localStorage.getItem("theme") as Theme | null;
-    const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const initialTheme: Theme = savedTheme || (systemPrefersDark ? "dark" : "light");
+    const rafId = window.requestAnimationFrame(() => {
+      // 1. Get saved theme or system theme preference
+      const savedTheme = localStorage.getItem("theme") as Theme | null;
+      const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const initialTheme: Theme = savedTheme || (systemPrefersDark ? "dark" : "light");
 
-    setThemeState(initialTheme);
-    setMounted(true);
+      setThemeState(initialTheme);
 
-    // 2. Set initial root class
-    if (initialTheme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
+      // 2. Set initial root class
+      if (initialTheme === "dark") {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
   const setTheme = (newTheme: Theme) => {

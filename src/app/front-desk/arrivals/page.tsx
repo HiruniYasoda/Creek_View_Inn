@@ -24,6 +24,7 @@ import { useFrontDesk } from "@/context/FrontDeskContext";
 import type { FrontDeskReservationItem } from "@/components/front-desk/frontDeskTypes";
 import { getOrderPaymentOverview } from "@/lib/frontDeskCheckout";
 import PaymentPromptModal from "@/components/front-desk/PaymentPromptModal";
+import NicScanModal from "@/components/front-desk/NicScanModal";
 import styles from "./page.module.css";
 
 interface LocalClockSnapshot {
@@ -92,8 +93,6 @@ export default function AwaitingArrivalsPage() {
   const [paymentCheckedByOrder, setPaymentCheckedByOrder] = useState<Record<string, boolean>>({});
   // NIC Scan modal state
   const [scanTarget, setScanTarget] = useState<FrontDeskReservationItem | null>(null);
-  const [scannedNicValue, setScannedNicValue] = useState("");
-  const [scanError, setScanError] = useState("");
   // Payment Prompt popup state when confirming check-in without checking payment
   const [promptOrder, setPromptOrder] = useState<FrontDeskReservationItem | null>(null);
   // Cancel / No-Show modal state
@@ -146,19 +145,11 @@ export default function AwaitingArrivalsPage() {
 
   const openScanModal = (arrival: FrontDeskReservationItem) => {
     setScanTarget(arrival);
-    setScannedNicValue(arrival.guest_nic);
-    setScanError("");
   };
 
-  const handleConfirmScanNic = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmScanNic = (scannedValue: string) => {
     if (!scanTarget) return;
-    const clean = scannedNicValue.trim();
-    if (!clean) {
-      setScanError("Please scan or enter the guest's NIC / Passport number.");
-      return;
-    }
-    const res = verifyArrivalNic(scanTarget.id, clean);
+    const res = verifyArrivalNic(scanTarget.id, scannedValue);
     setFeedbackIsError(!res.ok);
     setFeedbackMsg(res.message);
     setScanTarget(null);
@@ -488,95 +479,17 @@ export default function AwaitingArrivalsPage() {
         )}
       </section>
 
-      {/* NIC / Passport Scanner Modal */}
-      {scanTarget && (
-        <div
-          className={styles.modalOverlay}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="scan-nic-modal-title"
-          id="scan-nic-modal-backdrop"
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
-            className={styles.modalCard}
-            id="scan-nic-modal"
-          >
-            <div className={styles.modalHeader}>
-              <div>
-                <h3
-                  id="scan-nic-modal-title"
-                  style={{ margin: 0, fontSize: "1.08rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.45rem" }}
-                >
-                  <ScanLine size={18} color="var(--primary-gold)" />
-                  Scan NIC / Passport · {scanTarget.booking_reference}
-                </h3>
-                <p style={{ margin: "0.25rem 0 0", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                  Verify {scanTarget.guest_name}&apos;s physical identity card or passport at reception.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setScanTarget(null)}
-                className={styles.modalCloseBtn}
-                aria-label="Close NIC scanner modal"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmScanNic} style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
-              <div style={{ fontSize: "0.82rem", padding: "0.65rem 0.85rem", borderRadius: "var(--radius-sm)", backgroundColor: "var(--bg-secondary)", border: "1px solid var(--border)" }}>
-                Booking Registered ID: <strong>{scanTarget.guest_nic}</strong>
-              </div>
-
-              <div>
-                <label htmlFor="scanned-nic-input" className="form-label">
-                  Scanned / Verified NIC or Passport Number
-                </label>
-                <input
-                  id="scanned-nic-input"
-                  type="text"
-                  value={scannedNicValue}
-                  onChange={(e) => {
-                    setScannedNicValue(e.target.value);
-                    if (scanError) setScanError("");
-                  }}
-                  placeholder="Scan barcode or enter ID number..."
-                  className={styles.modalInput}
-                  autoFocus
-                />
-              </div>
-
-              {scanError && (
-                <div style={{ fontSize: "0.82rem", color: "#dc2626", fontWeight: 600 }}>
-                  {scanError}
-                </div>
-              )}
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
-                <button
-                  type="button"
-                  onClick={() => setScanTarget(null)}
-                  className="btn btn-secondary"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
-                  id="scan-nic-verify-submit-btn"
-                >
-                  <ShieldCheck size={15} /> Verify &amp; Mark Scanned
-                </button>
-              </div>
-            </form>
-          </motion.div>
-        </div>
-      )}
+      {/* Shared NIC / Passport Scanner Modal */}
+      <NicScanModal
+        isOpen={scanTarget !== null}
+        title={`Scan NIC / Passport · ${scanTarget?.booking_reference || ""}`}
+        subtitle={`Verify ${scanTarget?.guest_name || "guest"}'s physical identity card or passport at reception.`}
+        registeredId={scanTarget?.guest_nic || ""}
+        inputLabel="Scanned / Verified NIC or Passport Number"
+        idPrefix="arrivals-nic-scan"
+        onClose={() => setScanTarget(null)}
+        onVerify={handleConfirmScanNic}
+      />
 
       {/* Cancel / Mark No-Show Confirmation Modal */}
       {cancelTarget && (
