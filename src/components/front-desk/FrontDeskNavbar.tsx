@@ -1,197 +1,384 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import {
+  BedDouble,
+  CalendarClock,
+  CalendarPlus,
+  Car,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  FileText,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PieChart,
+  Receipt,
+  TrendingUp,
+  UserCheck,
+  Wallet,
+  X,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useFrontDesk } from "@/context/FrontDeskContext";
+import { computeBudgetProgress } from "@/lib/frontDeskFinance";
 import { FrontDeskNotificationBell } from "./FrontDeskNotificationCenter";
 import ThemeSwitcher from "./ThemeSwitcher";
 import styles from "./FrontDeskNavbar.module.css";
 
-// Default front desk nav links (kept clean and easy to customize later)
-const FRONT_DESK_NAV_ITEMS = [
-  { label: "Home", href: "/front-desk" },
-  { label: "Reservations", href: "/front-desk/reservations" },
-  { label: "Vehicle Reservations", href: "/front-desk/vehicles" },
-  { label: "Availability", href: "/front-desk#quick-availability" },
-  { label: "Book Room", href: "/front-desk/book" },
-  { label: "Check Out", href: "/front-desk/check-out" },
-];
+interface SidebarNavItem {
+  label: string;
+  href: string;
+  icon: React.ReactNode;
+  badge?: number | string;
+  badgeTone?: "default" | "alert" | "live";
+  matchExact?: boolean;
+}
 
 /**
- * Shared top navigation bar for Front Desk Portal, matching the main hotel website style.
+ * Categorized Left Sidebar + Top Utility Shell wrapping the Front Desk & Budget Portal.
  */
-export default function FrontDeskNavbar() {
-  const [scrolled, setScrolled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+export function FrontDeskPortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [prevPathname, setPrevPathname] = useState(pathname);
   const router = useRouter();
+  const {
+    orders,
+    pendingCount,
+    awaitingVehicleCount,
+    dbReady,
+    budgetCategories,
+    hotelExpenses,
+    recurringBills,
+    pettyCashShifts,
+  } = useFrontDesk();
 
-  // Close mobile drawer when route changes cleanly during render
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [opsOpen, setOpsOpen] = useState(true);
+  const [financeOpen, setFinanceOpen] = useState(true);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
-    setMobileMenuOpen(false);
+    setMobileDrawerOpen(false);
   }
 
-  // Sign out active staff session and return to login screen
   const handleLogout = async () => {
     await supabase.auth.signOut();
     router.push("/admin/login");
   };
 
-  // Monitor scroll position to morph header into the floating rounded glass pill
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
-    };
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const currentMonth = todayIso.slice(0, 7);
 
-    window.addEventListener("scroll", handleScroll);
-    handleScroll();
+  const confirmedArrivalsCount = useMemo(
+    () => orders.filter((o) => o.status === "confirmed").length,
+    [orders]
+  );
+  const stayInCount = useMemo(
+    () => orders.filter((o) => o.status === "checked_in").length,
+    [orders]
+  );
 
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, []);
+  const budgetAlertCount = useMemo(() => {
+    const progress = computeBudgetProgress(budgetCategories, hotelExpenses, currentMonth);
+    return progress.items.filter((i) => i.alertLevel !== "safe").length;
+  }, [budgetCategories, hotelExpenses, currentMonth]);
 
-  const headerClass = `${styles.header} ${scrolled ? styles.scrolled : ""} ${mobileMenuOpen ? styles.burgerOpen : ""
-    }`;
+  const dueBillsCount = useMemo(
+    () => recurringBills.filter((b) => b.is_active && b.next_due_date <= todayIso).length,
+    [recurringBills, todayIso]
+  );
 
-  // Determine whether a nav item matches the active route
-  const isItemActive = (href: string) => {
-    if (href === "/front-desk") {
-      return pathname === "/front-desk";
+  const hasOpenShift = useMemo(
+    () => pettyCashShifts.some((s) => s.status === "open"),
+    [pettyCashShifts]
+  );
+
+  const hotelOpsItems: SidebarNavItem[] = [
+    {
+      label: "Dashboard",
+      href: "/front-desk",
+      icon: <LayoutDashboard size={16} />,
+      matchExact: true,
+    },
+    {
+      label: "Room Availability",
+      href: "/front-desk#quick-availability",
+      icon: <BedDouble size={16} />,
+    },
+    {
+      label: "Pending Holds",
+      href: "/front-desk/pending-holds",
+      icon: <Clock size={16} />,
+      badge: pendingCount > 0 ? pendingCount : undefined,
+      badgeTone: "alert",
+    },
+    {
+      label: "Arrivals (Check-In)",
+      href: "/front-desk/arrivals",
+      icon: <UserCheck size={16} />,
+      badge: confirmedArrivalsCount > 0 ? confirmedArrivalsCount : undefined,
+    },
+    {
+      label: "Stay-In Management",
+      href: "/front-desk/check-in",
+      icon: <KeyRound size={16} />,
+      badge: stayInCount > 0 ? stayInCount : undefined,
+      badgeTone: "live",
+    },
+    {
+      label: "Check Out",
+      href: "/front-desk/check-out",
+      icon: <LogOut size={16} />,
+    },
+    {
+      label: "Book Room",
+      href: "/front-desk/book",
+      icon: <CalendarPlus size={16} />,
+    },
+    {
+      label: "Reservations",
+      href: "/front-desk/reservations",
+      icon: <FileText size={16} />,
+    },
+    {
+      label: "Vehicle Reservations",
+      href: "/front-desk/vehicles",
+      icon: <Car size={16} />,
+      badge: awaitingVehicleCount > 0 ? awaitingVehicleCount : undefined,
+      badgeTone: "alert",
+    },
+  ];
+
+  const budgetFinanceItems: SidebarNavItem[] = [
+    {
+      label: "Revenue & Receivables",
+      href: "/front-desk/budget",
+      icon: <TrendingUp size={16} />,
+      matchExact: true,
+    },
+    {
+      label: "Expenses Ledger",
+      href: "/front-desk/budget/expenses",
+      icon: <Receipt size={16} />,
+    },
+    {
+      label: "Category Budgets",
+      href: "/front-desk/budget/limits",
+      icon: <PieChart size={16} />,
+      badge: budgetAlertCount > 0 ? `${budgetAlertCount}!` : undefined,
+      badgeTone: "alert",
+    },
+    {
+      label: "Recurring Bills",
+      href: "/front-desk/budget/bills",
+      icon: <CalendarClock size={16} />,
+      badge: dueBillsCount > 0 ? dueBillsCount : undefined,
+      badgeTone: "alert",
+    },
+    {
+      label: "Petty Cash & Shifts",
+      href: "/front-desk/budget/petty-cash",
+      icon: <Wallet size={16} />,
+      badge: hasOpenShift ? "OPEN" : undefined,
+      badgeTone: "live",
+    },
+  ];
+
+  const isItemActive = (item: SidebarNavItem) => {
+    if (item.href.includes("#")) return false;
+    if (item.matchExact) return pathname === item.href;
+    return pathname?.startsWith(item.href) ?? false;
+  };
+
+  // Derive top utility bar breadcrumb label from active route
+  const breadcrumb = (() => {
+    if (pathname?.startsWith("/front-desk/budget")) {
+      const matched = budgetFinanceItems.find((i) =>
+        i.matchExact ? pathname === i.href : pathname.startsWith(i.href)
+      );
+      return {
+        section: "Budget & Finance",
+        title: matched?.label || "Revenue & Financial Management",
+      };
     }
-    if (href.includes("#") || href.includes("?")) {
-      return false;
-    }
-    return pathname?.startsWith(href) ?? false;
+    const matchedOp = hotelOpsItems.find((i) =>
+      i.matchExact ? pathname === i.href : !i.href.includes("#") && pathname?.startsWith(i.href)
+    );
+    return {
+      section: "Hotel Operations",
+      title: matchedOp?.label || "Front Desk Portal",
+    };
+  })();
+
+  const renderLinkItem = (item: SidebarNavItem) => {
+    const active = isItemActive(item);
+    const badgeClass =
+      item.badgeTone === "alert"
+        ? styles.badgePillAlert
+        : item.badgeTone === "live"
+        ? styles.badgePillLive
+        : styles.badgePill;
+
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={active ? styles.navItemActive : styles.navItem}
+        id={`sidebar-link-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+      >
+        <span className={styles.navItemLeft}>
+          {item.icon}
+          <span className={styles.navItemLabel}>{item.label}</span>
+        </span>
+        {item.badge !== undefined && <span className={badgeClass}>{item.badge}</span>}
+      </Link>
+    );
   };
 
   return (
-    <>
-      {/* Main Fixed / Floating Header Bar */}
-      <header className={headerClass} role="banner" id="main-header">
-        <div className={styles.container}>
-          {/* Brand Logo & Front Desk Subtitle */}
-          <Link href="/front-desk" className={styles.logo} id="front-desk-logo-link">
-            <img
+    <div className={styles.portalShell}>
+      {/* Fixed Categorized Left Sidebar (Slide-Out on Mobile) */}
+      <aside
+        className={`${styles.sidebar} ${mobileDrawerOpen ? styles.sidebarOpen : ""}`}
+        aria-label="Front Desk & Budget Navigation"
+        id="front-desk-left-sidebar"
+      >
+        <div className={styles.sidebarHeader}>
+          <Link href="/front-desk" className={styles.logoLink} id="front-desk-logo-link">
+            <Image
               src="/logo dark.webp"
               alt="Creek View Inn Logo"
+              width={40}
+              height={40}
               className={styles.logoImgDark}
+              priority
             />
-            <img
+            <Image
               src="/logo light.webp"
               alt="Creek View Inn Logo"
+              width={40}
+              height={40}
               className={styles.logoImgLight}
+              priority
             />
-            <div className={styles.logoTextContainer}>
-              <span className={styles.logoText} id="front-desk-logo-title">
+            <div className={styles.logoTextGroup}>
+              <span className={styles.logoTitle} id="front-desk-logo-title">
                 Creek View Inn
               </span>
-              <span className={styles.logoSubtitle}>Front Desk · Nuwara Eliya</span>
+              <span className={styles.logoSubtitle}>Operations &amp; Finance</span>
             </div>
           </Link>
 
-          {/* Center Desktop Navigation */}
-          <nav className={styles.nav} role="navigation" id="front-desk-desktop-nav">
-            {FRONT_DESK_NAV_ITEMS.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={isItemActive(item.href) ? styles.navLinkActive : styles.navLink}
-                id={`front-desk-nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <button
+            type="button"
+            onClick={() => setMobileDrawerOpen(false)}
+            className={styles.mobileCloseBtn}
+            aria-label="Close sidebar menu"
+            id="front-desk-drawer-close"
+          >
+            <X size={16} />
+          </button>
+        </div>
 
-          {/* Right CTA, Theme Switcher & Sign Out */}
-          <div className={styles.cta}>
+        <nav className={styles.sidebarScroll} role="navigation" id="front-desk-sidebar-nav">
+          {/* Group 1: Hotel Operations */}
+          <div className={styles.navGroup}>
+            <button
+              type="button"
+              onClick={() => setOpsOpen((prev) => !prev)}
+              className={styles.groupHeaderBtn}
+              aria-expanded={opsOpen}
+              id="sidebar-group-hotel-ops"
+            >
+              <span>Hotel Operations</span>
+              {opsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </button>
+            {opsOpen && hotelOpsItems.map(renderLinkItem)}
+          </div>
 
+          {/* Group 2: Budget & Finance */}
+          <div className={styles.navGroup}>
+            <button
+              type="button"
+              onClick={() => setFinanceOpen((prev) => !prev)}
+              className={styles.groupHeaderBtn}
+              aria-expanded={financeOpen}
+              id="sidebar-group-budget-finance"
+            >
+              <span>Budget &amp; Finance</span>
+              {financeOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </button>
+            {financeOpen && budgetFinanceItems.map(renderLinkItem)}
+          </div>
+        </nav>
+
+        <div className={styles.sidebarFooter}>
+          <span style={{ display: "inline-flex", alignItems: "center" }}>
+            <span
+              className={styles.syncDot}
+              style={{ backgroundColor: dbReady ? "#16a34a" : "#d97706" }}
+            />
+            {dbReady ? "Supabase Live" : "Preview Mode"}
+          </span>
+          <span style={{ fontWeight: 600 }}>Nuwara Eliya</span>
+        </div>
+      </aside>
+
+      {/* Mobile Dimmed Backdrop */}
+      <div
+        className={`${styles.mobileBackdrop} ${
+          mobileDrawerOpen ? styles.mobileBackdropOpen : ""
+        }`}
+        onClick={() => setMobileDrawerOpen(false)}
+        id="front-desk-mobile-overlay"
+      />
+
+      {/* Right Column: Slim Top Bar + Page Body */}
+      <div className={styles.mainColumn}>
+        <header className={styles.topBar} role="banner" id="main-header">
+          <div className={styles.topBarLeft}>
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className={styles.burgerBtn}
+              aria-label="Open navigation sidebar"
+              id="front-desk-mobile-toggle"
+            >
+              <Menu size={19} />
+            </button>
+
+            <div className={styles.topBreadcrumb}>
+              <span className={styles.breadcrumbSection}>{breadcrumb.section}</span>
+              <span className={styles.breadcrumbTitle}>{breadcrumb.title}</span>
+            </div>
+          </div>
+
+          <div className={styles.topBarActions}>
             <FrontDeskNotificationBell />
+            <ThemeSwitcher />
             <button
               type="button"
               onClick={handleLogout}
-              className={`btn btn-secondary ${styles.ctaLink}`}
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+              className={`btn btn-secondary ${styles.logoutBtn}`}
               title="Log out Front Desk session"
               id="front-desk-logout-btn"
             >
-              <LogOut size={14} /> Log Out
-            </button>
-            <ThemeSwitcher />
-
-            {/* Responsive Hamburger Button */}
-            <button
-              type="button"
-              className={styles.burger}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label="Toggle navigation menu"
-              aria-expanded={mobileMenuOpen}
-              id="front-desk-mobile-toggle"
-            >
-              <span className={styles.burgerLines}></span>
+              <LogOut size={14} />
+              <span className={styles.logoutLabel}>Log Out</span>
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Slide-out Mobile Navigation Drawer */}
-      <div
-        className={`${styles.mobileDrawer} ${mobileMenuOpen ? styles.mobileDrawerOpen : ""}`}
-        id="front-desk-mobile-drawer"
-      >
-        <button
-          type="button"
-          className={styles.drawerClose}
-          onClick={() => setMobileMenuOpen(false)}
-          aria-label="Close menu"
-          id="front-desk-drawer-close"
-        >
-          ✕
-        </button>
-
-        {FRONT_DESK_NAV_ITEMS.map((item) => (
-          <Link
-            key={item.label}
-            href={item.href}
-            className={isItemActive(item.href) ? styles.mobileNavLinkActive : styles.mobileNavLink}
-            id={`front-desk-mobile-nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
-          >
-            {item.label}
-          </Link>
-        ))}
-
-        <div style={{ marginTop: "1.5rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-          <Link
-            href="/front-desk/reservations"
-            className="btn btn-primary"
-            style={{ width: "100%", textAlign: "center", textDecoration: "none" }}
-            id="front-desk-mobile-cta"
-          >
-            View Queue
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="btn btn-secondary"
-            style={{ width: "100%", textAlign: "center" }}
-            id="front-desk-mobile-logout-btn"
-          >
-            Log Out
-          </button>
-        </div>
+        {children}
       </div>
-
-      {/* Dimmed Backdrop Behind Mobile Drawer */}
-      <div
-        className={`${styles.overlay} ${mobileMenuOpen ? styles.overlayOpen : ""}`}
-        onClick={() => setMobileMenuOpen(false)}
-        id="front-desk-mobile-overlay"
-      ></div>
-    </>
+    </div>
   );
 }
+
+export default FrontDeskPortalShell;

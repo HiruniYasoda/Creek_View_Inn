@@ -1,13 +1,14 @@
 import React from "react";
-import FrontDeskNavbar from "@/components/front-desk/FrontDeskNavbar";
+import { FrontDeskPortalShell } from "@/components/front-desk/FrontDeskNavbar";
+import styles from "@/components/front-desk/FrontDeskNavbar.module.css";
 import FrontDeskAuthGuard from "@/components/front-desk/FrontDeskAuthGuard";
 import FrontDeskDbBanner, { FrontDeskHydrationGate } from "@/components/front-desk/FrontDeskDbBanner";
 import { FrontDeskToastViewport } from "@/components/front-desk/FrontDeskNotificationCenter";
 import { FrontDeskProvider } from "@/context/FrontDeskContext";
 
 /**
- * Shared Front Desk Portal layout wrapping all front desk screens with auth guard,
- * top navigation, synchronized FrontDeskProvider state, and live officer notifications.
+ * Shared Front Desk & Budget Portal layout wrapping all screens with auth guard,
+ * categorized Left Sidebar navigation, synchronized FrontDeskProvider state, and live officer notifications.
  */
 export default function FrontDeskLayout({
   children,
@@ -15,24 +16,16 @@ export default function FrontDeskLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        backgroundColor: "var(--bg-secondary)",
-        color: "var(--text-primary)",
-      }}
-    >
-      {/* Guard & shared FrontDeskProvider wrap Navbar + Main + Live Toast Viewport */}
-      <FrontDeskAuthGuard>
-        <FrontDeskProvider>
-          <FrontDeskNavbar />
+    <FrontDeskAuthGuard>
+      <FrontDeskProvider>
+        <FrontDeskPortalShell>
           <FrontDeskDbBanner />
-          <main style={{ maxWidth: "var(--max-width)", margin: "0 auto", padding: "2rem 1.25rem 4rem" }}>
+          <main className={styles.mainContentArea}>
             <FrontDeskHydrationGate>{children}</FrontDeskHydrationGate>
           </main>
-          <FrontDeskToastViewport />
-        </FrontDeskProvider>
-      </FrontDeskAuthGuard>
-    </div>
+        </FrontDeskPortalShell>
+        <FrontDeskToastViewport />
+      </FrontDeskProvider>
+    </FrontDeskAuthGuard>
   );
 }
