@@ -9,12 +9,14 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Eye,
   Navigation,
   Pencil,
   Plus,
   ScanLine,
   Search,
   ShieldCheck,
+  UserCheck,
   X,
 } from "lucide-react";
 import CustomSelect from "@/components/CustomSelect";
@@ -63,6 +65,9 @@ export default function FrontDeskVehiclesPage() {
   const [scanTarget, setScanTarget] = useState<FrontDeskVehicleRequestItem | null>(null);
   const [scannedNicValue, setScannedNicValue] = useState("");
   const [scanError, setScanError] = useState("");
+
+  // Full details Eye popup state
+  const [viewDetailTarget, setViewDetailTarget] = useState<FrontDeskVehicleRequestItem | null>(null);
 
   // Book Vehicle Rental modal state
   const [showBookModal, setShowBookModal] = useState(false);
@@ -399,13 +404,13 @@ export default function FrontDeskVehiclesPage() {
                   className={styles.requestCard}
                   id={`veh-card-${req.rental_number}`}
                 >
-                  {/* Customer & Verification Badges Column */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.32rem", minWidth: "240px" }}>
+                  {/* Customer & Quick Verification Column (compact belt) */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", minWidth: "220px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
                       <span className={styles.refBadge}>{req.rental_number}</span>
                       {req.customer_type === "in_house_booking" ? (
                         <span className={styles.typePillInHouse}>
-                          In-House · {req.booking_reference} ({req.room_label})
+                          In-House · {req.booking_reference}
                         </span>
                       ) : (
                         <span className={styles.typePillExternal}>External Walk-In</span>
@@ -414,9 +419,6 @@ export default function FrontDeskVehiclesPage() {
                     <strong style={{ color: "var(--text-primary)", fontSize: "1rem" }}>
                       {req.customer_name}
                     </strong>
-                    <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                      NIC: <strong>{req.customer_nic}</strong> · {req.customer_phone}
-                    </span>
 
                     <div className={styles.statusBadgesRow}>
                       {req.payment_settled ? (
@@ -425,7 +427,7 @@ export default function FrontDeskVehiclesPage() {
                         </span>
                       ) : req.status !== "cancelled" ? (
                         <span className={styles.awaitingPayBadge} id={`veh-pay-awaiting-${req.rental_number}`}>
-                          <Clock size={12} /> Awaiting Payment ({req.total_cost.toLocaleString()} LKR)
+                          <Clock size={12} /> Awaiting Payment
                         </span>
                       ) : null}
 
@@ -437,23 +439,21 @@ export default function FrontDeskVehiclesPage() {
                     </div>
                   </div>
 
-                  {/* Vehicle & Schedule Middle Column */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", fontSize: "0.84rem" }}>
+                  {/* Concise Vehicle & Driver Provided Indicator Column */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.38rem", fontSize: "0.84rem" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontWeight: 700, color: "var(--text-primary)" }}>
                       <Car size={15} color="var(--primary-gold)" />
                       {req.model_name} ({req.vehicle_number})
                     </div>
-                    <div style={{ color: "var(--text-secondary)" }}>
-                      {req.rental_type} · {req.duration_label} · {req.with_driver ? "With Driver" : "Self-Drive"}
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", flexWrap: "wrap" }}>
+                      <span className={req.with_driver ? styles.driverGivenPill : styles.driverSelfPill} id={`veh-driver-badge-${req.rental_number}`}>
+                        <UserCheck size={12} />
+                        {req.with_driver ? "Hotel Driver Given" : "Self-Drive (No Driver)"}
+                      </span>
+                      <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
+                        {req.rental_type} · {req.duration_label.split("(")[0].trim()}
+                      </span>
                     </div>
-                    <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                      From {req.pickup_at} to {req.return_at}
-                    </div>
-                    {req.notes && (
-                      <div style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
-                        Note: {req.notes}
-                      </div>
-                    )}
                   </div>
 
                   {/* Right Actions Column */}
@@ -502,6 +502,17 @@ export default function FrontDeskVehiclesPage() {
                     )}
 
                     <div className={styles.actionsRow}>
+                      <button
+                        type="button"
+                        onClick={() => setViewDetailTarget(req)}
+                        className={styles.eyeDetailBtn}
+                        title="View full vehicle rental details"
+                        aria-label={`View full details for ${req.rental_number}`}
+                        id={`veh-view-details-${req.rental_number}`}
+                      >
+                        <Eye size={15} />
+                      </button>
+
                       {req.status !== "cancelled" && req.status !== "completed" && (
                         <button
                           type="button"
@@ -911,6 +922,164 @@ export default function FrontDeskVehiclesPage() {
                 id="book-veh-confirm-btn"
               >
                 <Check size={15} /> Confirm Vehicle
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Full Rental Details Eye Popup Modal */}
+      {viewDetailTarget && (
+        <div className={styles.modalOverlay} role="dialog" aria-modal="true" id="veh-details-modal-backdrop">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+            className={`${styles.modalCard} ${styles.modalCardWide}`}
+            id="veh-details-modal"
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                  <Car size={18} color="var(--primary-gold)" />
+                  Vehicle Rental Details · {viewDetailTarget.rental_number}
+                </h3>
+                <p style={{ margin: "0.25rem 0 0", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+                  Complete renter profile, driver assignment, schedule, and payment status.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewDetailTarget(null)}
+                className={styles.modalCloseBtn}
+                aria-label="Close details modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className={styles.detailBox}>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Customer Name</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>{viewDetailTarget.customer_name}</span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Customer Type</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>
+                  {viewDetailTarget.customer_type === "in_house_booking"
+                    ? `In-House Hotel Guest (${viewDetailTarget.booking_reference || "—"} · ${viewDetailTarget.room_label || "Suite"})`
+                    : "External Walk-In Renter"}
+                </span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>NIC / License</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>
+                  {viewDetailTarget.customer_nic}{" "}
+                  {viewDetailTarget.nic_verified ? "(Scanned & Verified ✓)" : "(Pending Scan)"}
+                </span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Phone / WhatsApp</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>{viewDetailTarget.customer_phone}</span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Vehicle &amp; Plate</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>
+                  {viewDetailTarget.model_name} ({viewDetailTarget.vehicle_number})
+                </span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Driver Provided</span>
+                <span className={styles.detailColon}>:</span>
+                <span
+                  className={styles.detailValue}
+                  style={{ color: viewDetailTarget.with_driver ? "#16a34a" : "var(--text-primary)" }}
+                >
+                  {viewDetailTarget.with_driver
+                    ? "Yes — Hotel Driver Provided by Creek View Inn"
+                    : "No — Self-Drive (Guest Drives Own)"}
+                </span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Rental Basis</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>
+                  {viewDetailTarget.rental_type} · {viewDetailTarget.duration_label}
+                </span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Pickup Schedule</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>{viewDetailTarget.pickup_at}</span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Return Schedule</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>{viewDetailTarget.return_at}</span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Notes / Remarks</span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue}>{viewDetailTarget.notes || "None"}</span>
+              </div>
+              <div className={styles.detailRow}>
+                <span className={styles.detailLabel}>Payment Status</span>
+                <span className={styles.detailColon}>:</span>
+                <span
+                  className={styles.detailValue}
+                  style={{ color: viewDetailTarget.payment_settled ? "#16a34a" : "#b45309" }}
+                >
+                  {viewDetailTarget.payment_settled ? "Payment Settled ✓" : "Awaiting Payment"}
+                </span>
+              </div>
+              <div
+                className={styles.detailRow}
+                style={{ paddingTop: "0.55rem", marginTop: "0.2rem", borderTop: "1px dashed var(--border)" }}
+              >
+                <span className={styles.detailLabel} style={{ fontWeight: 700, color: "var(--text-primary)" }}>
+                  Total Rental Cost
+                </span>
+                <span className={styles.detailColon}>:</span>
+                <span className={styles.detailValue} style={{ color: "var(--primary-gold)", fontSize: "1.02rem" }}>
+                  {viewDetailTarget.total_cost.toLocaleString()} LKR
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", flexWrap: "wrap" }}>
+              {viewDetailTarget.status !== "cancelled" && viewDetailTarget.status !== "completed" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewDetailTarget;
+                    setViewDetailTarget(null);
+                    openScanModal(target);
+                  }}
+                  className="btn btn-secondary"
+                >
+                  <ScanLine size={14} /> {viewDetailTarget.nic_verified ? "Re-Scan NIC" : "Scan NIC"}
+                </button>
+              )}
+              {(viewDetailTarget.status === "awaiting" || viewDetailTarget.status === "confirmed") && (
+                <Link
+                  href={`/front-desk/vehicles/${viewDetailTarget.id}`}
+                  className="btn btn-secondary"
+                  style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+                >
+                  <Pencil size={14} /> Edit Rental
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => setViewDetailTarget(null)}
+                className="btn btn-primary"
+              >
+                Close
               </button>
             </div>
           </motion.div>

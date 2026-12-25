@@ -439,6 +439,79 @@
   color: #ffffff;
 }
 
+.driverGivenPill,
+.driverSelfPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.62rem;
+  border-radius: var(--radius-full);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.driverGivenPill {
+  background-color: var(--accent-forest-light);
+  border: 1px solid var(--accent-forest-border);
+  color: var(--accent-forest);
+}
+
+.driverSelfPill {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.eyeDetailBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.eyeDetailBtn:hover {
+  border-color: var(--primary-gold);
+  color: var(--primary-gold);
+}
+
+.detailBox {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  font-size: 0.85rem;
+}
+
+.detailRow {
+  display: grid;
+  grid-template-columns: 155px 14px 1fr;
+  align-items: baseline;
+}
+
+.detailLabel {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.detailColon {
+  color: var(--text-muted);
+}
+
+.detailValue {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
 @media (max-width: 1024px) {
   .requestCard {
     grid-template-columns: 1fr;
