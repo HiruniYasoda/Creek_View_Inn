@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X, CheckCircle2, AlertTriangle, Settings, MessageSquare, Clock } from "lucide-react";
 import type {
   FrontDeskReservationItem,
   FrontDeskSettingsPreview,
 } from "./frontDeskTypes";
+import PaymentPromptModal from "./PaymentPromptModal";
 import styles from "./FrontDeskActionModals.module.css";
 
 interface ConfirmReservationModalProps {
@@ -13,7 +14,11 @@ interface ConfirmReservationModalProps {
   competingHolds: FrontDeskReservationItem[];
   confirmedConflicts: FrontDeskReservationItem[];
   onClose: () => void;
-  onConfirm: (bookingId: string, releaseCompetingIds: string[]) => void;
+  onConfirm: (
+    bookingId: string,
+    releaseCompetingIds: string[],
+    paymentCollected?: boolean
+  ) => void;
 }
 
 /**
@@ -29,14 +34,31 @@ export function ConfirmReservationModal({
 }: ConfirmReservationModalProps) {
   // Option to automatically cancel competing pending holds on overlapping room/dates
   const [autoReleaseCompeting, setAutoReleaseCompeting] = useState(true);
+  const [paymentCompleted, setPaymentCompleted] = useState(false);
+  const [showPaymentPrompt, setShowPaymentPrompt] = useState(false);
+  const [prevBookingId, setPrevBookingId] = useState<string | null>(targetBooking?.id ?? null);
 
-  useEffect(() => {
+  const currentBookingId = targetBooking?.id ?? null;
+  if (currentBookingId !== prevBookingId) {
+    setPrevBookingId(currentBookingId);
     setAutoReleaseCompeting(true);
-  }, [targetBooking]);
+    setPaymentCompleted(false);
+    setShowPaymentPrompt(false);
+  }
 
   if (!targetBooking) return null;
 
   const hasConfirmedBlock = confirmedConflicts.length > 0;
+  const releaseIds = autoReleaseCompeting ? competingHolds.map((c) => c.id) : [];
+
+  const handleConfirmClick = () => {
+    if (hasConfirmedBlock) return;
+    if (paymentCompleted) {
+      onConfirm(targetBooking.id, releaseIds, true);
+      return;
+    }
+    setShowPaymentPrompt(true);
+  };
 
   return (
     <div className={styles.backdrop} role="dialog" aria-modal="true" id="confirm-res-modal-backdrop">
@@ -167,6 +189,32 @@ export function ConfirmReservationModal({
           </div>
         )}
 
+        {/* Optional Payment Verification Tickbox (pops money prompt if unchecked) */}
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.55rem",
+            padding: "0.75rem 0.9rem",
+            borderRadius: "var(--radius-sm)",
+            border: "1px solid var(--border)",
+            backgroundColor: paymentCompleted ? "rgba(22, 163, 74, 0.08)" : "var(--bg-secondary)",
+            fontSize: "0.84rem",
+            fontWeight: 600,
+            marginBottom: "1rem",
+            cursor: "pointer",
+          }}
+          htmlFor="res-modal-payment-checkbox"
+        >
+          <input
+            id="res-modal-payment-checkbox"
+            type="checkbox"
+            checked={paymentCompleted}
+            onChange={(e) => setPaymentCompleted(e.target.checked)}
+          />
+          <span>Mark payment completed (verified bank transfer / slip)</span>
+        </label>
+
         {/* Modal Footer */}
         <div className={styles.modalFooter}>
           <button type="button" onClick={onClose} className="btn btn-secondary">
@@ -175,20 +223,32 @@ export function ConfirmReservationModal({
           <button
             type="button"
             disabled={hasConfirmedBlock}
-            onClick={() =>
-              onConfirm(
-                targetBooking.id,
-                autoReleaseCompeting ? competingHolds.map((c) => c.id) : []
-              )
-            }
+            onClick={handleConfirmClick}
             className="btn btn-success"
             style={{ opacity: hasConfirmedBlock ? 0.5 : 1 }}
             id="confirm-modal-submit-btn"
           >
-            Confirm Verified Payment
+            Confirm Booking
           </button>
         </div>
       </div>
+
+      <PaymentPromptModal
+        isOpen={showPaymentPrompt}
+        actionLabel="Confirm Booking"
+        guestName={targetBooking.guest_name}
+        bookingReference={targetBooking.booking_reference}
+        amountDue={targetBooking.total_price}
+        onCancel={() => setShowPaymentPrompt(false)}
+        onConfirmWithoutMoney={() => {
+          setShowPaymentPrompt(false);
+          onConfirm(targetBooking.id, releaseIds, false);
+        }}
+        onConfirmWithPayment={() => {
+          setShowPaymentPrompt(false);
+          onConfirm(targetBooking.id, releaseIds, true);
+        }}
+      />
     </div>
   );
 }
@@ -212,13 +272,16 @@ export function HoldSettingsModal({
 }: HoldSettingsModalProps) {
   const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsapp_number);
   const [holdHours, setHoldHours] = useState(settings.hold_duration_hours);
+  const syncKey = isOpen ? `${settings.whatsapp_number}|${settings.hold_duration_hours}` : "closed";
+  const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
 
-  useEffect(() => {
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
     if (isOpen) {
       setWhatsappNumber(settings.whatsapp_number);
       setHoldHours(settings.hold_duration_hours);
     }
-  }, [isOpen, settings]);
+  }
 
   if (!isOpen) return null;
 

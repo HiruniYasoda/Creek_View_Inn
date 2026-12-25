@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X, LogOut, CheckCircle2 } from "lucide-react";
 import type { FrontDeskRoomItem } from "./frontDeskTypes";
+import PaymentPromptModal from "./PaymentPromptModal";
 import styles from "./FrontDeskActionModals.module.css";
 
 interface CheckOutModalProps {
@@ -10,7 +11,7 @@ interface CheckOutModalProps {
   rooms: FrontDeskRoomItem[];
   preselectedRoom: FrontDeskRoomItem | null;
   onClose: () => void;
-  onPreviewReleaseRoom: (roomId: string) => void;
+  onPreviewReleaseRoom: (roomId: string, paymentCollected?: boolean) => void;
 }
 
 /**
@@ -25,23 +26,33 @@ export function CheckOutModal({
 }: CheckOutModalProps) {
   const occupiedRooms = rooms.filter((r) => r.live_status === "occupied");
   const [selectedRoomId, setSelectedRoomId] = useState("");
-  const [paymentSettled, setPaymentSettled] = useState(true);
+  const [paymentSettled, setPaymentSettled] = useState(false);
+  const [showPaymentPrompt, setShowPaymentPrompt] = useState(false);
+  const openSyncKey = isOpen ? `open:${preselectedRoom?.id ?? ""}` : "closed";
+  const [prevOpenSyncKey, setPrevOpenSyncKey] = useState(openSyncKey);
 
   // Sync currently focused occupied suite on open
-  useEffect(() => {
+  if (openSyncKey !== prevOpenSyncKey) {
+    setPrevOpenSyncKey(openSyncKey);
     if (isOpen) {
       setSelectedRoomId(preselectedRoom?.id || occupiedRooms[0]?.id || "");
-      setPaymentSettled(true);
+      setPaymentSettled(false);
+      setShowPaymentPrompt(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, preselectedRoom]);
+  }
 
   if (!isOpen) return null;
+
+  const selectedRoom = occupiedRooms.find((r) => r.id === selectedRoomId) || occupiedRooms[0];
 
   // Release selected room back into Available inventory
   const handleCheckOut = () => {
     if (!selectedRoomId) return;
-    onPreviewReleaseRoom(selectedRoomId);
+    if (!paymentSettled) {
+      setShowPaymentPrompt(true);
+      return;
+    }
+    onPreviewReleaseRoom(selectedRoomId, true);
     onClose();
   };
 
@@ -126,17 +137,36 @@ export function CheckOutModal({
           {occupiedRooms.length > 0 && (
             <button
               type="button"
-              disabled={!selectedRoomId || !paymentSettled}
+              disabled={!selectedRoomId}
               onClick={handleCheckOut}
               className="btn btn-success"
               style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
               id="confirm-checkout-release-btn"
             >
-              <CheckCircle2 size={16} /> Confirm Payment & Release Room
+              <CheckCircle2 size={16} /> Confirm Check-Out & Release Room
             </button>
           )}
         </div>
       </div>
+
+      <PaymentPromptModal
+        isOpen={showPaymentPrompt}
+        actionLabel="Check-Out & Room Release"
+        guestName={selectedRoom?.current_guest || "In-House Guest"}
+        bookingReference={selectedRoom?.current_ref || selectedRoom?.name}
+        amountDue={selectedRoom?.price_per_night ?? 0}
+        onCancel={() => setShowPaymentPrompt(false)}
+        onConfirmWithoutMoney={() => {
+          setShowPaymentPrompt(false);
+          if (selectedRoomId) onPreviewReleaseRoom(selectedRoomId, false);
+          onClose();
+        }}
+        onConfirmWithPayment={() => {
+          setShowPaymentPrompt(false);
+          if (selectedRoomId) onPreviewReleaseRoom(selectedRoomId, true);
+          onClose();
+        }}
+      />
     </div>
   );
 }

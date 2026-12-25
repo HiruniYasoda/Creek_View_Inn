@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   X,
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   BedDouble,
 } from "lucide-react";
 import type { FrontDeskReservationItem } from "./frontDeskTypes";
+import PaymentPromptModal from "./PaymentPromptModal";
 import modalStyles from "./FrontDeskActionModals.module.css";
 import detailStyles from "./PendingOrderModals.module.css";
 
@@ -20,7 +21,11 @@ interface PendingOrderDetailModalProps {
   competingHolds: FrontDeskReservationItem[];
   confirmedConflicts: FrontDeskReservationItem[];
   onClose: () => void;
-  onMarkPaymentCompleted: (orderId: string, releaseCompetingIds: string[]) => void;
+  onMarkPaymentCompleted: (
+    orderId: string,
+    releaseCompetingIds: string[],
+    paymentCollected?: boolean
+  ) => void;
   onRejectOrder: (orderId: string) => void;
   onRestoreExpiredOrder: (orderId: string) => void;
 }
@@ -41,20 +46,35 @@ export default function PendingOrderDetailModal({
 }: PendingOrderDetailModalProps) {
   // Toggle to release overlapping competing holds upon confirmation
   const [autoReleaseCompeting, setAutoReleaseCompeting] = useState(true);
-  // Payment verification gate: Confirm Booking stays frozen until ticked
+  // Optional payment verification checkbox; if unticked, Confirm opens PaymentPromptModal
   const [paymentCompleted, setPaymentCompleted] = useState(false);
+  const [showPaymentPrompt, setShowPaymentPrompt] = useState(false);
+  const [prevOrderId, setPrevOrderId] = useState<string | null>(order?.id ?? null);
 
-  // Reset modal checkboxes whenever a new order is opened
-  useEffect(() => {
+  // Reset modal checkboxes whenever a different order is opened
+  const currentOrderId = order?.id ?? null;
+  if (currentOrderId !== prevOrderId) {
+    setPrevOrderId(currentOrderId);
     setAutoReleaseCompeting(true);
     setPaymentCompleted(false);
-  }, [order]);
+    setShowPaymentPrompt(false);
+  }
 
   if (!order) return null;
 
   const isExpired = order.status === "cancelled" && order.auto_expired;
   const hasConfirmedBlock = confirmedConflicts.length > 0;
-  const isConfirmFrozen = !paymentCompleted || hasConfirmedBlock;
+  const isConfirmFrozen = hasConfirmedBlock;
+
+  const handleConfirmClick = () => {
+    if (hasConfirmedBlock) return;
+    const releaseIds = autoReleaseCompeting ? competingHolds.map((c) => c.id) : [];
+    if (paymentCompleted) {
+      onMarkPaymentCompleted(order.id, releaseIds, true);
+      return;
+    }
+    setShowPaymentPrompt(true);
+  };
 
   // Format WhatsApp contact link referencing this order
   const cleanPhone = order.guest_phone.replace(/[^\d]/g, "");
@@ -259,18 +279,13 @@ export default function PendingOrderDetailModal({
               <button
                 type="button"
                 disabled={isConfirmFrozen}
-                onClick={() =>
-                  onMarkPaymentCompleted(
-                    order.id,
-                    autoReleaseCompeting ? competingHolds.map((c) => c.id) : []
-                  )
-                }
+                onClick={handleConfirmClick}
                 className={`btn btn-success ${detailStyles.frozenConfirmBtn}`}
                 style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
                 title={
-                  isConfirmFrozen
-                    ? "Check 'Mark payment completed' above to unlock Confirm Booking"
-                    : "Confirm this booking"
+                  hasConfirmedBlock
+                    ? "Blocked by an overlapping confirmed stay"
+                    : "Confirm this booking (asks for money confirmation if payment is unchecked)"
                 }
                 id="modal-confirm-booking-btn"
               >
@@ -280,6 +295,31 @@ export default function PendingOrderDetailModal({
           )}
         </div>
       </div>
+
+      <PaymentPromptModal
+        isOpen={showPaymentPrompt}
+        actionLabel="Confirm Booking"
+        guestName={order.guest_name}
+        bookingReference={order.booking_reference}
+        amountDue={order.total_price}
+        onCancel={() => setShowPaymentPrompt(false)}
+        onConfirmWithoutMoney={() => {
+          setShowPaymentPrompt(false);
+          onMarkPaymentCompleted(
+            order.id,
+            autoReleaseCompeting ? competingHolds.map((c) => c.id) : [],
+            false
+          );
+        }}
+        onConfirmWithPayment={() => {
+          setShowPaymentPrompt(false);
+          onMarkPaymentCompleted(
+            order.id,
+            autoReleaseCompeting ? competingHolds.map((c) => c.id) : [],
+            true
+          );
+        }}
+      />
     </div>
   );
 }

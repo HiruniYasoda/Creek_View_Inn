@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import { computeCheckoutBreakdown } from "@/lib/frontDeskCheckout";
+import PaymentPromptModal from "@/components/front-desk/PaymentPromptModal";
 import styles from "./page.module.css";
 
 interface CompletedCheckoutSnapshot {
@@ -48,6 +49,7 @@ export default function SingleReservationCheckOutPage() {
   const [paymentMethod, setPaymentMethod] = useState("Cash at Front Desk");
   const [settlementNote, setSettlementNote] = useState("");
   const [verifiedSettled, setVerifiedSettled] = useState(false);
+  const [showPaymentPrompt, setShowPaymentPrompt] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [completedSnapshot, setCompletedSnapshot] = useState<CompletedCheckoutSnapshot | null>(
     null
@@ -172,19 +174,16 @@ export default function SingleReservationCheckOutPage() {
     );
   }
 
-  const handleConfirmCheckOut = () => {
+  const executeCheckOut = (paymentCollected: boolean) => {
     setErrorMsg("");
-    if (!verifiedSettled) {
-      setErrorMsg("Please check the verification box to confirm full final settlement before check-out.");
-      return;
-    }
-
+    const paidAmount = paymentCollected ? breakdown.netPayableAtCheckout : 0;
     const res = checkOutOrder(order.id, {
       includeServiceCharge,
       serviceChargeAmount: breakdown.serviceChargeAmount,
-      netPaidNow: breakdown.netPayableAtCheckout,
+      netPaidNow: paidAmount,
       paymentMethod,
       note: settlementNote,
+      paymentCollected,
     });
 
     if (!res.ok) {
@@ -198,10 +197,19 @@ export default function SingleReservationCheckOutPage() {
       roomsReleased: order.room_labels,
       grandTotal: breakdown.grandTotal,
       alreadyPaidTotal: breakdown.alreadyPaidTotal,
-      netSettledNow: breakdown.netPayableAtCheckout,
+      netSettledNow: paidAmount,
       serviceChargeIncluded: includeServiceCharge,
       message: res.message,
     });
+  };
+
+  const handleConfirmCheckOut = () => {
+    setErrorMsg("");
+    if (!verifiedSettled && breakdown.netPayableAtCheckout > 0) {
+      setShowPaymentPrompt(true);
+      return;
+    }
+    executeCheckOut(true);
   };
 
   return (
@@ -656,9 +664,8 @@ export default function SingleReservationCheckOutPage() {
 
             <button
               type="button"
-              disabled={!verifiedSettled}
               onClick={handleConfirmCheckOut}
-              className={`btn btn-success ${styles.frozenConfirmBtn}`}
+              className="btn btn-success"
               style={{
                 width: "100%",
                 display: "inline-flex",
@@ -673,6 +680,23 @@ export default function SingleReservationCheckOutPage() {
           </div>
         </div>
       </motion.section>
+
+      <PaymentPromptModal
+        isOpen={showPaymentPrompt}
+        actionLabel="Confirm Check-Out"
+        guestName={order.guest_name}
+        bookingReference={order.booking_reference}
+        amountDue={breakdown.netPayableAtCheckout}
+        onCancel={() => setShowPaymentPrompt(false)}
+        onConfirmWithoutMoney={() => {
+          setShowPaymentPrompt(false);
+          executeCheckOut(false);
+        }}
+        onConfirmWithPayment={() => {
+          setShowPaymentPrompt(false);
+          executeCheckOut(true);
+        }}
+      />
     </div>
   );
 }

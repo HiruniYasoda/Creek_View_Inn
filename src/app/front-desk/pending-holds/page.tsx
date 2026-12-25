@@ -85,9 +85,13 @@ export default function PendingHoldsQueuePage() {
     });
   }, [orders, nicSearch]);
 
-  // Confirm active reservation after payment checkbox verification (marks rooms Occupied)
-  const handleConfirmBooking = (orderId: string, releaseCompetingIds: string[] = []) => {
-    const res = confirmOrder(orderId, releaseCompetingIds);
+  // Confirm active reservation (either with verified payment or explicitly without money)
+  const handleConfirmBooking = (
+    orderId: string,
+    releaseCompetingIds: string[] = [],
+    paymentCollected = true
+  ) => {
+    const res = confirmOrder(orderId, releaseCompetingIds, paymentCollected);
     setInspectedOrder(null);
     setFeedbackIsError(!res.ok);
     setFeedbackMsg(res.message);

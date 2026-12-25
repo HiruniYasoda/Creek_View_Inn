@@ -82,8 +82,12 @@ export default function ReservationFullReportPage() {
     }
   };
 
-  const handleConfirmBooking = (bookingId: string, releaseCompetingIds: string[]) => {
-    const res = confirmOrder(bookingId, releaseCompetingIds);
+  const handleConfirmBooking = (
+    bookingId: string,
+    releaseCompetingIds: string[],
+    paymentCollected = true
+  ) => {
+    const res = confirmOrder(bookingId, releaseCompetingIds, paymentCollected);
     setConfirmOpen(false);
     setFeedbackIsError(!res.ok);
     setFeedbackMsg(res.message);

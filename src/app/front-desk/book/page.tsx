@@ -21,6 +21,7 @@ import { useFrontDesk } from "@/context/FrontDeskContext";
 import { DEFAULT_BOOKING_SETTINGS } from "@/lib/bookingSettings";
 import type { FrontDeskRoomItem, RoomLiveStatus } from "@/components/front-desk/frontDeskTypes";
 import { RoomDetailsViewModal } from "@/components/front-desk/RoomInspectModals";
+import PaymentPromptModal from "@/components/front-desk/PaymentPromptModal";
 import detailStyles from "@/components/front-desk/PendingOrderModals.module.css";
 import styles from "./page.module.css";
 
@@ -76,21 +77,25 @@ export default function FrontDeskManualBookPage() {
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [viewRoomTarget, setViewRoomTarget] = useState<FrontDeskRoomItem | null>(null);
   const [paymentVerified, setPaymentVerified] = useState(false);
+  const [pendingActionType, setPendingActionType] = useState<"hold" | "book" | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [completedMessage, setCompletedMessage] = useState("");
   const [completedActionType, setCompletedActionType] = useState<"hold" | "book" | null>(null);
 
-  // Set default Today -> Tomorrow dates cleanly inside client useEffect
+  // Set default Today -> Tomorrow dates cleanly via client animation frame callback
   useEffect(() => {
-    const now = new Date();
-    const today = now.toISOString().split("T")[0];
-    const tomorrow = new Date(now);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowStr = tomorrow.toISOString().split("T")[0];
+    const rafId = window.requestAnimationFrame(() => {
+      const now = new Date();
+      const today = now.toISOString().split("T")[0];
+      const tomorrow = new Date(now);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const tomorrowStr = tomorrow.toISOString().split("T")[0];
 
-    setTodayStr(today);
-    setCheckIn((prev) => prev || today);
-    setCheckOut((prev) => prev || tomorrowStr);
+      setTodayStr(today);
+      setCheckIn((prev) => prev || today);
+      setCheckOut((prev) => prev || tomorrowStr);
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
   // Apply URL query prefill when navigated from a room card's Manual Book button
@@ -142,14 +147,11 @@ export default function FrontDeskManualBookPage() {
     [evaluatedRooms]
   );
 
-  // Drop any selected room that becomes occupied when the officer changes dates
-  useEffect(() => {
+  // Automatically ignore any room that becomes occupied when the officer changes dates
+  const activeSelectedRoomIds = useMemo(() => {
     const selectableIds = new Set(selectableRooms.map((r) => r.room.id));
-    setSelectedRoomIds((prev) => {
-      const next = prev.filter((id) => selectableIds.has(id));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [selectableRooms]);
+    return selectedRoomIds.filter((id) => selectableIds.has(id));
+  }, [selectableRooms, selectedRoomIds]);
 
   const availCounts = useMemo(
     () => ({
@@ -169,8 +171,8 @@ export default function FrontDeskManualBookPage() {
   }, [checkIn, checkOut]);
 
   const selectedRoomsList = useMemo(
-    () => rooms.filter((r) => selectedRoomIds.includes(r.id)),
-    [rooms, selectedRoomIds]
+    () => rooms.filter((r) => activeSelectedRoomIds.includes(r.id)),
+    [rooms, activeSelectedRoomIds]
   );
 
   const nightlyTotal = selectedRoomsList.reduce((sum, r) => sum + r.price_per_night, 0);
@@ -184,34 +186,14 @@ export default function FrontDeskManualBookPage() {
     );
   };
 
-  // Validate required inputs and check whether Hold / Book should unlock
+  // Validate required inputs and check whether Hold / Book should be clickable
   const hasValidDates = Boolean(checkIn && checkOut && checkOut > checkIn);
   const hasRequiredGuestInfo = Boolean(guestName.trim() && guestNic.trim() && guestPhone.trim());
-  const canSubmit = paymentVerified && selectedRoomIds.length > 0 && hasValidDates;
+  const canSubmit = activeSelectedRoomIds.length > 0 && hasValidDates;
 
-  // Handle either Hold or Book submission
-  const handleActionSubmit = (actionType: "hold" | "book") => {
-    setErrorMsg("");
-
-    if (!paymentVerified) {
-      setErrorMsg("Please check the payment verification box before placing a Hold or Book.");
-      return;
-    }
-    if (!hasValidDates) {
-      setErrorMsg("Check-Out date must be after Check-In date.");
-      return;
-    }
-    if (!hasRequiredGuestInfo) {
-      setErrorMsg("Please fill Guest Full Name, NIC / Passport, and Phone Number.");
-      return;
-    }
-    if (selectedRoomIds.length === 0) {
-      setErrorMsg("Please select at least one room from the available suites.");
-      return;
-    }
-
+  const executeSubmission = (actionType: "hold" | "book", paymentCollected: boolean) => {
     const res = bookManualRoom({
-      roomIds: selectedRoomIds,
+      roomIds: activeSelectedRoomIds,
       guestName,
       guestNic,
       guestPhone,
@@ -221,6 +203,7 @@ export default function FrontDeskManualBookPage() {
       guestsCount: parseInt(guestsCount, 10) || 2,
       specialRequests,
       actionType,
+      paymentCollected,
     });
 
     if (!res.ok) {
@@ -230,6 +213,31 @@ export default function FrontDeskManualBookPage() {
 
     setCompletedActionType(actionType);
     setCompletedMessage(res.message);
+  };
+
+  // Handle either Hold or Book submission; prompt for payment if verification box is unchecked
+  const handleActionSubmit = (actionType: "hold" | "book") => {
+    setErrorMsg("");
+
+    if (!hasValidDates) {
+      setErrorMsg("Check-Out date must be after Check-In date.");
+      return;
+    }
+    if (!hasRequiredGuestInfo) {
+      setErrorMsg("Please fill Guest Full Name, NIC / Passport, and Phone Number.");
+      return;
+    }
+    if (activeSelectedRoomIds.length === 0) {
+      setErrorMsg("Please select at least one room from the available suites.");
+      return;
+    }
+
+    if (!paymentVerified) {
+      setPendingActionType(actionType);
+      return;
+    }
+
+    executeSubmission(actionType, true);
   };
 
   // Reset form for a fresh booking
@@ -285,7 +293,7 @@ export default function FrontDeskManualBookPage() {
 
         <span className={styles.selectedCountPill} id="book-selected-rooms-pill">
           <BedDouble size={15} />
-          {selectedRoomIds.length} {selectedRoomIds.length === 1 ? "Suite Selected" : "Suites Selected"}
+          {activeSelectedRoomIds.length} {activeSelectedRoomIds.length === 1 ? "Suite Selected" : "Suites Selected"}
         </span>
       </motion.header>
 
@@ -440,7 +448,7 @@ export default function FrontDeskManualBookPage() {
               ) : (
                 <div className={styles.miniRoomsGrid}>
                   {selectableRooms.map(({ room, dateStatus }) => {
-                    const isSelected = selectedRoomIds.includes(room.id);
+                    const isSelected = activeSelectedRoomIds.includes(room.id);
 
                     return (
                       <motion.article
@@ -735,6 +743,26 @@ export default function FrontDeskManualBookPage() {
           if (isSelectableForDates && !selectedRoomIds.includes(room.id)) {
             setSelectedRoomIds((prev) => [...prev, room.id]);
           }
+        }}
+      />
+
+      {/* Payment Prompt Modal if Hold or Book clicked without ticking verification */}
+      <PaymentPromptModal
+        isOpen={pendingActionType !== null}
+        actionLabel={pendingActionType === "book" ? "Book Room" : "Place Hold"}
+        guestName={guestName.trim() || "Walk-In Guest"}
+        bookingReference={selectedRoomsList.map((r) => r.name).join(", ")}
+        amountDue={orderTotalPrice}
+        onCancel={() => setPendingActionType(null)}
+        onConfirmWithoutMoney={() => {
+          const action = pendingActionType;
+          setPendingActionType(null);
+          if (action) executeSubmission(action, false);
+        }}
+        onConfirmWithPayment={() => {
+          const action = pendingActionType;
+          setPendingActionType(null);
+          if (action) executeSubmission(action, true);
         }}
       />
     </div>
