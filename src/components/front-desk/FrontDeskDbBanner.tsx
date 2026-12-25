@@ -1,20 +1,36 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePathname } from "next/navigation";
 import { Database, Loader2, RefreshCw, X } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 
 /**
- * Non-blocking banner displayed only when Front Desk tables from
- * supabase_front_desk_migration.sql are missing in the connected Supabase project.
+ * Non-blocking banner displayed only when Front Desk or Budget SQL migration
+ * tables are missing in the connected Supabase project.
  */
 export default function FrontDeskDbBanner() {
-  const { dbReady, isHydrating, migrationMissingTables, refreshFromServer } = useFrontDesk();
+  const pathname = usePathname();
+  const {
+    dbReady,
+    isHydrating,
+    migrationMissingTables,
+    budgetDbReady,
+    budgetMissingTables,
+    refreshFromServer,
+  } = useFrontDesk();
   const [dismissed, setDismissed] = useState(false);
 
-  if (isHydrating || dbReady || dismissed || migrationMissingTables.length === 0) {
+  const showCoreWarning = !dbReady && migrationMissingTables.length > 0;
+  const isOnBudgetPage = pathname?.startsWith("/front-desk/budget") ?? false;
+  const showBudgetWarning = dbReady && isOnBudgetPage && !budgetDbReady && budgetMissingTables.length > 0;
+
+  if (isHydrating || dismissed || (!showCoreWarning && !showBudgetWarning)) {
     return null;
   }
+
+  const missingList = showCoreWarning ? migrationMissingTables : budgetMissingTables;
+  const sqlFile = showCoreWarning ? "supabase_front_desk_migration.sql" : "supabase_budget_migration.sql";
 
   return (
     <div
@@ -42,10 +58,9 @@ export default function FrontDeskDbBanner() {
         <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", flexWrap: "wrap" }}>
           <Database size={16} color="#d97706" />
           <span>
-            <strong>Preview Mode Active:</strong> Live DB tables missing (
-            <code>{migrationMissingTables.join(", ")}</code>). Run{" "}
-            <code>supabase_front_desk_migration.sql</code> in Supabase SQL Editor to enable full
-            persistence.
+            <strong>{showCoreWarning ? "Preview Mode Active:" : "Budget Migration Pending:"}</strong>{" "}
+            Missing tables (<code>{missingList.join(", ")}</code>). Run <code>{sqlFile}</code> in
+            Supabase SQL Editor to enable full persistence.
           </span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>

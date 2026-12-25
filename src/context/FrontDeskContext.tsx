@@ -30,6 +30,15 @@ import {
 } from "@/components/front-desk/frontDeskTypes";
 
 import type { CheckOutSettlementPayload } from "@/lib/frontDeskCheckout";
+import {
+  DEFAULT_BUDGET_CATEGORIES,
+  advanceBillDueDate,
+  type BudgetCategoryRow,
+  type FinancePaymentMethod,
+  type HotelExpenseRow,
+  type PettyCashShiftRow,
+  type RecurringBillRow,
+} from "@/lib/frontDeskFinance";
 
 interface ActionResult {
   ok: boolean;
@@ -46,6 +55,12 @@ interface FrontDeskContextValue {
   dbReady: boolean;
   isHydrating: boolean;
   migrationMissingTables: string[];
+  budgetDbReady: boolean;
+  budgetMissingTables: string[];
+  budgetCategories: BudgetCategoryRow[];
+  hotelExpenses: HotelExpenseRow[];
+  recurringBills: RecurringBillRow[];
+  pettyCashShifts: PettyCashShiftRow[];
   refreshFromServer: () => Promise<void>;
   pendingCount: number;
   awaitingVehicleCount: number;
@@ -155,6 +170,50 @@ interface FrontDeskContextValue {
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   simulateWhatsAppBotCommand: (mode: "confirm_success" | "conflict_error") => void;
+  recordExpense: (payload: {
+    expense_date: string;
+    category_id?: string | null;
+    category_name: string;
+    vendor_payee: string;
+    amount: number;
+    payment_method: FinancePaymentMethod;
+    source: "petty_cash" | "direct_payment";
+    note?: string;
+    receipt_ref?: string;
+  }) => ActionResult;
+  deleteExpense: (expenseId: string) => ActionResult;
+  updateBudgetCategoryLimit: (id: string, monthlyLimit: number) => ActionResult;
+  createBudgetCategory: (payload: {
+    name: string;
+    description?: string;
+    monthly_limit: number;
+  }) => ActionResult;
+  createRecurringBill: (payload: {
+    title: string;
+    category_id?: string | null;
+    category_name: string;
+    vendor_payee: string;
+    default_amount: number;
+    frequency: "Monthly" | "Quarterly" | "Annual";
+    due_day: number;
+    next_due_date: string;
+    payment_method: FinancePaymentMethod;
+  }) => ActionResult;
+  markRecurringBillPaid: (
+    billId: string,
+    paidAmount?: number,
+    paymentMethod?: FinancePaymentMethod
+  ) => ActionResult;
+  toggleRecurringBill: (billId: string) => ActionResult;
+  deleteRecurringBill: (billId: string) => ActionResult;
+  openPettyCashShift: (openingFloat: number, shiftDate?: string) => ActionResult;
+  closePettyCashShift: (payload: {
+    id: string;
+    cash_collected: number;
+    cash_expenses: number;
+    actual_counted_cash: number;
+    notes?: string;
+  }) => ActionResult;
 }
 
 const FrontDeskContext = createContext<FrontDeskContextValue | undefined>(undefined);
@@ -199,15 +258,26 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
   const [dbReady, setDbReady] = useState<boolean>(false);
   const [isHydrating, setIsHydrating] = useState<boolean>(true);
   const [migrationMissingTables, setMigrationMissingTables] = useState<string[]>([]);
+  const [budgetDbReady, setBudgetDbReady] = useState<boolean>(false);
+  const [budgetMissingTables, setBudgetMissingTables] = useState<string[]>([]);
+  const [budgetCategories, setBudgetCategories] = useState<BudgetCategoryRow[]>([]);
+  const [hotelExpenses, setHotelExpenses] = useState<HotelExpenseRow[]>([]);
+  const [recurringBills, setRecurringBills] = useState<RecurringBillRow[]>([]);
+  const [pettyCashShifts, setPettyCashShifts] = useState<PettyCashShiftRow[]>([]);
   const [notifications, setNotifications] = useState<FrontDeskNotificationItem[]>([]);
   const [activeToast, setActiveToast] = useState<FrontDeskNotificationItem | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dbReadyRef = useRef<boolean>(false);
+  const budgetDbReadyRef = useRef<boolean>(false);
   const realtimeRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     dbReadyRef.current = dbReady;
   }, [dbReady]);
+
+  useEffect(() => {
+    budgetDbReadyRef.current = budgetDbReady;
+  }, [budgetDbReady]);
 
   useEffect(() => {
     return () => {
@@ -224,6 +294,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     setMenuCatalog((prev) => (prev.length > 0 ? prev : PREVIEW_MENU_CATALOG));
     setFleetVehicles((prev) => (prev.length > 0 ? prev : PREVIEW_FLEET_VEHICLES));
     setNotifications((prev) => (prev.length > 0 ? prev : INITIAL_PREVIEW_NOTIFICATIONS));
+    setBudgetCategories((prev) => (prev.length > 0 ? prev : DEFAULT_BUDGET_CATEGORIES));
   }, []);
 
   const refreshFromServer = useCallback(async () => {
@@ -255,6 +326,25 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       }
       if (data.settings) {
         setSettings(data.settings);
+      }
+
+      if (Array.isArray(data.budgetCategories) && data.budgetCategories.length > 0) {
+        setBudgetCategories(data.budgetCategories);
+      } else {
+        setBudgetCategories(DEFAULT_BUDGET_CATEGORIES);
+      }
+
+      if (data.budgetDbReady) {
+        setBudgetDbReady(true);
+        setBudgetMissingTables([]);
+        setHotelExpenses(Array.isArray(data.hotelExpenses) ? data.hotelExpenses : []);
+        setRecurringBills(Array.isArray(data.recurringBills) ? data.recurringBills : []);
+        setPettyCashShifts(Array.isArray(data.pettyCashShifts) ? data.pettyCashShifts : []);
+      } else {
+        setBudgetDbReady(false);
+        setBudgetMissingTables(
+          Array.isArray(data.budgetMissingTables) ? data.budgetMissingTables : []
+        );
       }
 
       if (data.dbReady) {
@@ -318,6 +408,26 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "front_desk_notifications" },
+        scheduleSync
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "budget_categories" },
+        scheduleSync
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "hotel_expenses" },
+        scheduleSync
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "recurring_bills" },
+        scheduleSync
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "petty_cash_shifts" },
         scheduleSync
       )
       .subscribe();
@@ -1993,6 +2103,313 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  // --- Budget & Finance Mutations ---
+  const persistFinance = async (
+    url: string,
+    options: RequestInit,
+    onSuccess?: (payload: Record<string, unknown>) => void
+  ) => {
+    if (!budgetDbReadyRef.current) return;
+    await persistMutation(url, options, onSuccess);
+  };
+
+  const recordExpense: FrontDeskContextValue["recordExpense"] = (payload) => {
+    const safeAmount = Math.round(Number(payload.amount) || 0);
+    if (!payload.vendor_payee.trim() || safeAmount <= 0) {
+      return { ok: false, message: "Vendor/payee and a positive amount are required." };
+    }
+    const tempId = `exp-${Date.now()}`;
+    const newRow: HotelExpenseRow = {
+      id: tempId,
+      expense_date: payload.expense_date || new Date().toISOString().slice(0, 10),
+      category_id: payload.category_id || null,
+      category_name: payload.category_name,
+      vendor_payee: payload.vendor_payee.trim(),
+      amount: safeAmount,
+      payment_method: payload.payment_method,
+      source: payload.source,
+      note: payload.note?.trim() || null,
+      receipt_ref: payload.receipt_ref?.trim() || null,
+      recorded_by: "Front Desk Officer",
+      created_at: new Date().toISOString(),
+    };
+    setHotelExpenses((prev) => [newRow, ...prev]);
+
+    void persistFinance(
+      "/api/front-desk/finance/expenses",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+      (res) => {
+        const saved = res.expense as HotelExpenseRow | undefined;
+        if (saved?.id) {
+          setHotelExpenses((prev) => prev.map((e) => (e.id === tempId ? saved : e)));
+        }
+      }
+    );
+
+    return {
+      ok: true,
+      message: `Recorded ${safeAmount.toLocaleString()} LKR under ${payload.category_name}.`,
+    };
+  };
+
+  const deleteExpense: FrontDeskContextValue["deleteExpense"] = (expenseId) => {
+    setHotelExpenses((prev) => prev.filter((e) => e.id !== expenseId));
+    void persistFinance(`/api/front-desk/finance/expenses?expenseId=${encodeURIComponent(expenseId)}`, {
+      method: "DELETE",
+    });
+    return { ok: true, message: "Expense removed from ledger." };
+  };
+
+  const updateBudgetCategoryLimit: FrontDeskContextValue["updateBudgetCategoryLimit"] = (
+    id,
+    monthlyLimit
+  ) => {
+    const safeLimit = Math.max(0, Math.round(Number(monthlyLimit) || 0));
+    setBudgetCategories((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, monthly_limit: safeLimit } : c))
+    );
+    void persistFinance("/api/front-desk/finance/categories", {
+      method: "PATCH",
+      body: JSON.stringify({ id, monthly_limit: safeLimit }),
+    });
+    return { ok: true, message: `Updated monthly budget cap to ${safeLimit.toLocaleString()} LKR.` };
+  };
+
+  const createBudgetCategory: FrontDeskContextValue["createBudgetCategory"] = (payload) => {
+    if (!payload.name.trim()) {
+      return { ok: false, message: "Category name is required." };
+    }
+    const tempId = `cat-${Date.now()}`;
+    const safeLimit = Math.max(0, Math.round(Number(payload.monthly_limit) || 0));
+    const nextCat: BudgetCategoryRow = {
+      id: tempId,
+      slug: payload.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      name: payload.name.trim(),
+      description: payload.description?.trim() || null,
+      monthly_limit: safeLimit,
+      sort_order: budgetCategories.length + 1,
+      is_active: true,
+    };
+    setBudgetCategories((prev) => [...prev, nextCat]);
+    void persistFinance(
+      "/api/front-desk/finance/categories",
+      {
+        method: "POST",
+        body: JSON.stringify({ ...payload, monthly_limit: safeLimit }),
+      },
+      (res) => {
+        const saved = res.category as BudgetCategoryRow | undefined;
+        if (saved?.id) {
+          setBudgetCategories((prev) => prev.map((c) => (c.id === tempId ? saved : c)));
+        }
+      }
+    );
+    return { ok: true, message: `Added budget category "${nextCat.name}".` };
+  };
+
+  const createRecurringBill: FrontDeskContextValue["createRecurringBill"] = (payload) => {
+    if (!payload.title.trim() || !payload.vendor_payee.trim()) {
+      return { ok: false, message: "Bill title and vendor/payee are required." };
+    }
+    const tempId = `bill-${Date.now()}`;
+    const safeAmount = Math.max(0, Math.round(Number(payload.default_amount) || 0));
+    const nextBill: RecurringBillRow = {
+      id: tempId,
+      title: payload.title.trim(),
+      category_id: payload.category_id || null,
+      category_name: payload.category_name,
+      vendor_payee: payload.vendor_payee.trim(),
+      default_amount: safeAmount,
+      frequency: payload.frequency,
+      due_day: payload.due_day,
+      next_due_date: payload.next_due_date,
+      payment_method: payload.payment_method,
+      last_paid_at: null,
+      is_active: true,
+    };
+    setRecurringBills((prev) => [...prev, nextBill]);
+    void persistFinance(
+      "/api/front-desk/finance/bills",
+      {
+        method: "POST",
+        body: JSON.stringify({ ...payload, default_amount: safeAmount }),
+      },
+      (res) => {
+        const saved = res.bill as RecurringBillRow | undefined;
+        if (saved?.id) {
+          setRecurringBills((prev) => prev.map((b) => (b.id === tempId ? saved : b)));
+        }
+      }
+    );
+    return { ok: true, message: `Scheduled recurring bill "${nextBill.title}".` };
+  };
+
+  const markRecurringBillPaid: FrontDeskContextValue["markRecurringBillPaid"] = (
+    billId,
+    paidAmount,
+    paymentMethod
+  ) => {
+    const bill = recurringBills.find((b) => b.id === billId);
+    if (!bill) return { ok: false, message: "Recurring bill not found." };
+    const amount = Math.max(1, Math.round(Number(paidAmount ?? bill.default_amount) || 0));
+    const method = paymentMethod || bill.payment_method;
+    const nextDue = advanceBillDueDate(bill.next_due_date, bill.frequency, bill.due_day);
+    const tempExpId = `exp-bill-${Date.now()}`;
+
+    setHotelExpenses((prev) => [
+      {
+        id: tempExpId,
+        expense_date: new Date().toISOString().slice(0, 10),
+        category_id: bill.category_id,
+        category_name: bill.category_name,
+        vendor_payee: bill.vendor_payee,
+        amount,
+        payment_method: method,
+        source: method === "Cash" ? "petty_cash" : "direct_payment",
+        note: `Recurring Bill Paid: ${bill.title}`,
+        recorded_by: "Front Desk Officer",
+        created_at: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+    setRecurringBills((prev) =>
+      prev.map((b) =>
+        b.id === billId
+          ? { ...b, last_paid_at: new Date().toISOString(), next_due_date: nextDue }
+          : b
+      )
+    );
+
+    void persistFinance(
+      "/api/front-desk/finance/bills",
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          action: "mark_paid",
+          id: billId,
+          paidAmount: amount,
+          paymentMethod: method,
+        }),
+      },
+      (res) => {
+        const savedExp = res.expense as HotelExpenseRow | undefined;
+        if (savedExp?.id) {
+          setHotelExpenses((prev) => prev.map((e) => (e.id === tempExpId ? savedExp : e)));
+        }
+      }
+    );
+
+    return {
+      ok: true,
+      message: `Paid "${bill.title}" (${amount.toLocaleString()} LKR added to Expenses). Next due: ${nextDue}.`,
+    };
+  };
+
+  const toggleRecurringBill: FrontDeskContextValue["toggleRecurringBill"] = (billId) => {
+    setRecurringBills((prev) =>
+      prev.map((b) => (b.id === billId ? { ...b, is_active: !b.is_active } : b))
+    );
+    void persistFinance("/api/front-desk/finance/bills", {
+      method: "PATCH",
+      body: JSON.stringify({ action: "toggle_active", id: billId }),
+    });
+    return { ok: true, message: "Updated recurring bill status." };
+  };
+
+  const deleteRecurringBill: FrontDeskContextValue["deleteRecurringBill"] = (billId) => {
+    setRecurringBills((prev) => prev.filter((b) => b.id !== billId));
+    void persistFinance(`/api/front-desk/finance/bills?billId=${encodeURIComponent(billId)}`, {
+      method: "DELETE",
+    });
+    return { ok: true, message: "Deleted recurring bill." };
+  };
+
+  const openPettyCashShift: FrontDeskContextValue["openPettyCashShift"] = (
+    openingFloat,
+    shiftDate
+  ) => {
+    if (pettyCashShifts.some((s) => s.status === "open")) {
+      return { ok: false, message: "Close the currently open shift before opening a new one." };
+    }
+    const safeFloat = Math.max(0, Math.round(Number(openingFloat) || 0));
+    const dateStr = shiftDate || new Date().toISOString().slice(0, 10);
+    const tempId = `shift-${Date.now()}`;
+
+    setPettyCashShifts((prev) => [
+      {
+        id: tempId,
+        shift_date: dateStr,
+        opening_float: safeFloat,
+        cash_collected: 0,
+        cash_expenses: 0,
+        expected_cash: safeFloat,
+        status: "open",
+        opened_by: "Front Desk Officer",
+        opened_at: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+
+    void persistFinance(
+      "/api/front-desk/finance/petty-cash",
+      {
+        method: "POST",
+        body: JSON.stringify({ opening_float: safeFloat, shift_date: dateStr }),
+      },
+      (res) => {
+        const saved = res.shift as PettyCashShiftRow | undefined;
+        if (saved?.id) {
+          setPettyCashShifts((prev) => prev.map((s) => (s.id === tempId ? saved : s)));
+        }
+      }
+    );
+    return { ok: true, message: `Opened cash shift (${dateStr}) with ${safeFloat.toLocaleString()} LKR float.` };
+  };
+
+  const closePettyCashShift: FrontDeskContextValue["closePettyCashShift"] = (payload) => {
+    const target = pettyCashShifts.find((s) => s.id === payload.id);
+    if (!target) return { ok: false, message: "Cash shift not found." };
+    const collected = Math.max(0, Math.round(Number(payload.cash_collected) || 0));
+    const expenses = Math.max(0, Math.round(Number(payload.cash_expenses) || 0));
+    const expected = target.opening_float + collected - expenses;
+    const counted = Math.max(0, Math.round(Number(payload.actual_counted_cash) || 0));
+    const variance = counted - expected;
+
+    setPettyCashShifts((prev) =>
+      prev.map((s) =>
+        s.id === payload.id
+          ? {
+              ...s,
+              cash_collected: collected,
+              cash_expenses: expenses,
+              expected_cash: expected,
+              actual_counted_cash: counted,
+              variance,
+              status: "closed",
+              closed_by: "Front Desk Officer",
+              closed_at: new Date().toISOString(),
+              notes: payload.notes?.trim() || null,
+            }
+          : s
+      )
+    );
+
+    void persistFinance("/api/front-desk/finance/petty-cash", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+
+    return {
+      ok: true,
+      message: `Shift closed. Variance: ${
+        variance === 0 ? "Exact (0 LKR)" : `${variance > 0 ? "+" : ""}${variance.toLocaleString()} LKR`
+      }.`,
+    };
+  };
+
   return (
     <FrontDeskContext.Provider
       value={{
@@ -2005,6 +2422,12 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         dbReady,
         isHydrating,
         migrationMissingTables,
+        budgetDbReady,
+        budgetMissingTables,
+        budgetCategories,
+        hotelExpenses,
+        recurringBills,
+        pettyCashShifts,
         refreshFromServer,
         pendingCount,
         awaitingVehicleCount,
@@ -2043,6 +2466,16 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         markNotificationRead,
         markAllNotificationsRead,
         simulateWhatsAppBotCommand,
+        recordExpense,
+        deleteExpense,
+        updateBudgetCategoryLimit,
+        createBudgetCategory,
+        createRecurringBill,
+        markRecurringBillPaid,
+        toggleRecurringBill,
+        deleteRecurringBill,
+        openPettyCashShift,
+        closePettyCashShift,
       }}
     >
       {children}
