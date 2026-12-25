@@ -47,16 +47,19 @@ export default function PendingOrderDetailModal({
 }: PendingOrderDetailModalProps) {
   // Toggle to release overlapping competing holds upon confirmation
   const [autoReleaseCompeting, setAutoReleaseCompeting] = useState(true);
-  // Optional payment verification checkbox & editable amount paid now before confirmation
+  // Optional payment verification checkbox & editable amount paid now (suggesting 50% advance by default)
   const [paymentCompleted, setPaymentCompleted] = useState(false);
   const [showPaymentPrompt, setShowPaymentPrompt] = useState(false);
   const initialDefaultPay = order
-    ? Math.max(
-        0,
-        order.total_price -
-          (order.payment_records ?? [])
-            .filter((p) => p.status === "Completed")
-            .reduce((s, p) => s + p.amount, 0)
+    ? Math.min(
+        Math.max(
+          0,
+          order.total_price -
+            (order.payment_records ?? [])
+              .filter((p) => p.status === "Completed")
+              .reduce((s, p) => s + p.amount, 0)
+        ),
+        Math.round(order.total_price * 0.5)
       )
     : 0;
   const [paidAmountStr, setPaidAmountStr] = useState<string>(String(initialDefaultPay));
@@ -74,6 +77,8 @@ export default function PendingOrderDetailModal({
           .filter((p) => p.status === "Completed")
           .reduce((s, p) => s + p.amount, 0)
       : 0;
+    const nextRemaining = order ? Math.max(0, order.total_price - nextPriorPaid) : 0;
+    const nextSuggestedHalf = order ? Math.round(order.total_price * 0.5) : 0;
     const nextPendingSlip = order
       ? (order.payment_records ?? [])
           .filter((p) => p.status === "Pending")
@@ -82,9 +87,7 @@ export default function PendingOrderDetailModal({
     const nextDefault =
       nextPendingSlip > 0
         ? nextPendingSlip
-        : order
-        ? Math.max(0, order.total_price - nextPriorPaid)
-        : 0;
+        : Math.min(nextRemaining, nextSuggestedHalf);
     setPaidAmountStr(String(nextDefault));
   }
 
@@ -94,14 +97,14 @@ export default function PendingOrderDetailModal({
     .filter((p) => p.status === "Completed")
     .reduce((s, p) => s + p.amount, 0);
   const remainingDueBeforeConfirm = Math.max(0, order.total_price - priorCompletedPaid);
-  const halfAdvanceAmount = Math.round(order.total_price * 0.5);
+  const halfAdvanceAmount = Math.min(remainingDueBeforeConfirm, Math.round(order.total_price * 0.5));
 
   const parsedPaidAmount = Number(paidAmountStr);
   const effectivePaidAmount =
     paidAmountStr.trim() !== "" && Number.isFinite(parsedPaidAmount) && parsedPaidAmount >= 0
       ? Math.round(parsedPaidAmount)
-      : remainingDueBeforeConfirm;
-  const paidDiffersFromFull = effectivePaidAmount !== remainingDueBeforeConfirm;
+      : halfAdvanceAmount;
+  const paidDiffersFromHalf = effectivePaidAmount !== halfAdvanceAmount;
 
   const isExpired = order.status === "cancelled" && order.auto_expired;
   const hasConfirmedBlock = confirmedConflicts.length > 0;
@@ -228,25 +231,25 @@ export default function PendingOrderDetailModal({
                 <span style={{ fontWeight: 700, color: "var(--primary-gold)" }}>LKR</span>
                 <button
                   type="button"
-                  onClick={() => setPaidAmountStr(String(halfAdvanceAmount))}
+                  onClick={() => setPaidAmountStr(String(remainingDueBeforeConfirm))}
                   style={{
-                    background: "var(--primary-gold-light)",
-                    border: "1px solid var(--primary-gold-border)",
+                    background: "var(--bg-secondary)",
+                    border: "1px solid var(--border)",
                     borderRadius: "999px",
                     padding: "0.18rem 0.55rem",
                     fontSize: "0.72rem",
                     fontWeight: 700,
-                    color: "var(--primary-gold-hover)",
+                    color: "var(--text-primary)",
                     cursor: "pointer",
                   }}
-                  id="pending-order-50-percent-btn"
+                  id="pending-order-full-amount-btn"
                 >
-                  50% ({halfAdvanceAmount.toLocaleString()})
+                  Full ({remainingDueBeforeConfirm.toLocaleString()})
                 </button>
-                {paidDiffersFromFull && (
+                {paidDiffersFromHalf && (
                   <button
                     type="button"
-                    onClick={() => setPaidAmountStr(String(remainingDueBeforeConfirm))}
+                    onClick={() => setPaidAmountStr(String(halfAdvanceAmount))}
                     style={{
                       background: "none",
                       border: "none",
@@ -258,7 +261,7 @@ export default function PendingOrderDetailModal({
                     }}
                     id="pending-order-reset-paid-btn"
                   >
-                    Full ({remainingDueBeforeConfirm.toLocaleString()})
+                    50% ({halfAdvanceAmount.toLocaleString()})
                   </button>
                 )}
               </div>

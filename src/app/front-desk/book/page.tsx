@@ -178,16 +178,16 @@ export default function FrontDeskManualBookPage() {
 
   const nightlyTotal = selectedRoomsList.reduce((sum, r) => sum + r.price_per_night, 0);
   const orderTotalPrice = nightlyTotal * nights;
+  const halfAdvanceAmount = Math.round(orderTotalPrice * 0.5);
   const parsedPaidAmount =
     paidAmountInput !== null && paidAmountInput.trim() !== ""
       ? Number(paidAmountInput)
-      : orderTotalPrice;
+      : halfAdvanceAmount;
   const paidAmountValue =
     Number.isFinite(parsedPaidAmount) && parsedPaidAmount >= 0
       ? Math.round(parsedPaidAmount)
-      : orderTotalPrice;
-  const halfAdvanceAmount = Math.round(orderTotalPrice * 0.5);
-  const isPaidEdited = paidAmountInput !== null && paidAmountValue !== orderTotalPrice;
+      : halfAdvanceAmount;
+  const isPaidEdited = paidAmountInput !== null && paidAmountValue !== halfAdvanceAmount;
 
   // Toggle multi-room selection for available or pending-hold suites
   const toggleRoomSelection = (roomId: string) => {
@@ -666,7 +666,7 @@ export default function FrontDeskManualBookPage() {
                         type="number"
                         min={0}
                         step={100}
-                        value={paidAmountInput ?? String(orderTotalPrice)}
+                        value={paidAmountInput ?? String(halfAdvanceAmount)}
                         onChange={(e) => {
                           setPaidAmountInput(e.target.value);
                           setErrorMsg("");
@@ -687,20 +687,20 @@ export default function FrontDeskManualBookPage() {
                       <span style={{ fontWeight: 700, color: "var(--primary-gold)" }}>LKR</span>
                       <button
                         type="button"
-                        onClick={() => setPaidAmountInput(String(halfAdvanceAmount))}
+                        onClick={() => setPaidAmountInput(String(orderTotalPrice))}
                         style={{
-                          background: "var(--primary-gold-light)",
-                          border: "1px solid var(--primary-gold-border)",
+                          background: "var(--bg-secondary)",
+                          border: "1px solid var(--border)",
                           borderRadius: "999px",
                           padding: "0.18rem 0.55rem",
                           fontSize: "0.72rem",
                           fontWeight: 700,
-                          color: "var(--primary-gold-hover)",
+                          color: "var(--text-primary)",
                           cursor: "pointer",
                         }}
-                        id="fd-book-50-percent-btn"
+                        id="fd-book-full-amount-btn"
                       >
-                        50% ({halfAdvanceAmount.toLocaleString()})
+                        Full ({orderTotalPrice.toLocaleString()})
                       </button>
                       {isPaidEdited && (
                         <button
@@ -717,7 +717,7 @@ export default function FrontDeskManualBookPage() {
                           }}
                           id="fd-book-reset-paid-btn"
                         >
-                          Full ({orderTotalPrice.toLocaleString()})
+                          Reset 50% ({halfAdvanceAmount.toLocaleString()})
                         </button>
                       )}
                     </div>
