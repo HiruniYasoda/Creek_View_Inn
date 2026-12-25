@@ -324,7 +324,7 @@ export async function downloadSingleReservationReportPdf(
       ...paymentRows,
       [
         "Totals",
-        `Rooms: ${fin.roomTotal.toLocaleString()} | Food: ${fin.foodTotal.toLocaleString()} | Vehicles: ${fin.vehicleTotal.toLocaleString()}`,
+        `Rooms: ${fin.roomTotal.toLocaleString()} | Food: ${fin.foodTotal.toLocaleString()} | Extras: ${fin.additionalTotal.toLocaleString()} | Vehicles: ${fin.vehicleTotal.toLocaleString()}`,
         `Grand Total: ${fin.grandTotal.toLocaleString()} LKR`,
         `Paid: ${fin.completedPaid.toLocaleString()} LKR`,
         fin.paymentSummaryLabel,
@@ -388,6 +388,25 @@ export async function downloadSingleReservationReportPdf(
   });
 
   cursorY = getLastTableY(doc, cursorY) + 4;
+
+  // 5. Additional Charges (if any)
+  if ((order.additional_charges ?? []).length > 0) {
+    cursorY += 2;
+    autoTable(doc, {
+      startY: cursorY,
+      head: [["Suite", "Reference of Changes", "Added At", "Amount"]],
+      body: (order.additional_charges ?? []).map((c) => [
+        c.room_label,
+        c.reference,
+        c.added_at,
+        `${c.amount.toLocaleString()} LKR`,
+      ]),
+      theme: "grid",
+      headStyles: { fillColor: [55, 65, 81], textColor: 255, fontStyle: "bold" },
+      styles: { fontSize: 8, cellPadding: 2.2 },
+    });
+    cursorY = getLastTableY(doc, cursorY) + 4;
+  }
 
   // Optional remarks & expiry notes
   if (order.special_requests || order.expired_reason) {

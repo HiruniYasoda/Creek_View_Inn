@@ -9,10 +9,14 @@ import {
   BedDouble,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Search,
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
-import { computeCheckoutBreakdown } from "@/lib/frontDeskCheckout";
+import {
+  computeCheckoutBreakdown,
+  getOrderPaymentOverview,
+} from "@/lib/frontDeskCheckout";
 import styles from "./page.module.css";
 
 /**
@@ -132,6 +136,7 @@ export default function FrontDeskCheckOutListPage() {
           <div className={styles.bookingsGrid}>
             {filteredOrders.map((order) => {
               const breakdown = computeCheckoutBreakdown(order, rooms, false);
+              const paymentOverview = getOrderPaymentOverview(order);
 
               return (
                 <motion.article
@@ -151,10 +156,17 @@ export default function FrontDeskCheckOutListPage() {
                           NIC: {order.guest_nic} · {order.guest_phone}
                         </div>
                       </div>
-                      <span className={styles.confirmedBadge}>
-                        <CheckCircle2 size={12} />{" "}
-                        {order.status === "checked_in" ? "Checked In" : "Confirmed"}
-                      </span>
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.35rem" }}>
+                        <span className={styles.confirmedBadge}>
+                          <CheckCircle2 size={12} />{" "}
+                          {order.status === "checked_in" ? "Checked In" : "Confirmed"}
+                        </span>
+                        {!paymentOverview.isSettled && (
+                          <span className={styles.awaitingPayBadge}>
+                            <Clock size={11} /> Awaiting Payment
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className={styles.metaText}>

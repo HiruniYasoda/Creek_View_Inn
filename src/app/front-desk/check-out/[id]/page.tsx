@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useFrontDesk } from "@/context/FrontDeskContext";
 import { computeCheckoutBreakdown } from "@/lib/frontDeskCheckout";
+import CustomSelect from "@/components/CustomSelect";
 import PaymentPromptModal from "@/components/front-desk/PaymentPromptModal";
 import styles from "./page.module.css";
 
@@ -610,16 +611,17 @@ export default function SingleReservationCheckOutPage() {
               <label htmlFor="checkout-payment-method" className="form-label">
                 Final Settlement Method
               </label>
-              <select
+              <CustomSelect
+                compact
                 id="checkout-payment-method"
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className={styles.inputControl}
-              >
-                <option value="Cash at Front Desk">Cash at Front Desk</option>
-                <option value="Card Terminal (Visa / Master)">Card Terminal (Visa / Master)</option>
-                <option value="Bank Transfer Verified">Bank Transfer Verified</option>
-              </select>
+                onChange={setPaymentMethod}
+                options={[
+                  { value: "Cash at Front Desk", label: "Cash at Front Desk" },
+                  { value: "Card Terminal (Visa / Master)", label: "Card Terminal (Visa / Master)" },
+                  { value: "Bank Transfer Verified", label: "Bank Transfer Verified" },
+                ]}
+              />
             </div>
 
             <div className={styles.fieldGroup}>

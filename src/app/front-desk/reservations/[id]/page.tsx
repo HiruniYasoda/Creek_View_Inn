@@ -71,6 +71,7 @@ export default function ReservationFullReportPage() {
   const conflicts = findOrderConflicts(order, orders);
   const foodOrders = order.food_orders ?? [];
   const vehicleReservations = order.vehicle_reservations ?? [];
+  const additionalCharges = order.additional_charges ?? [];
   const paymentRecords = order.payment_records ?? [];
 
   const handleDownloadPdf = async () => {
@@ -371,6 +372,12 @@ export default function ReservationFullReportPage() {
               <div className={styles.financeKpiLabel}>Vehicle Rentals</div>
               <div className={styles.financeKpiValue}>{financials.vehicleTotal.toLocaleString()} LKR</div>
             </div>
+            {financials.additionalTotal > 0 && (
+              <div className={styles.financeKpiCard}>
+                <div className={styles.financeKpiLabel}>Additional Charges</div>
+                <div className={styles.financeKpiValue}>{financials.additionalTotal.toLocaleString()} LKR</div>
+              </div>
+            )}
             <div className={styles.financeKpiCard}>
               <div className={styles.financeKpiLabel}>Paid (Completed)</div>
               <div className={styles.financeKpiValue} style={{ color: "#16a34a" }}>
@@ -510,11 +517,44 @@ export default function ReservationFullReportPage() {
           )}
         </section>
 
-        {/* 5. Legal / Audit Remarks & Signature Block */}
+        {/* 5. Additional Room Charges (if recorded) */}
+        {additionalCharges.length > 0 && (
+          <section className={styles.reportSection}>
+            <h3 className={styles.sectionHeading}>
+              <CreditCard size={17} color="var(--primary-gold)" />
+              5. Additional Charges ({additionalCharges.length})
+            </h3>
+
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Suite</th>
+                    <th>Reference of Changes</th>
+                    <th>Added At</th>
+                    <th>Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {additionalCharges.map((chg) => (
+                    <tr key={chg.id}>
+                      <td>{chg.room_label}</td>
+                      <td><strong>{chg.reference}</strong></td>
+                      <td>{chg.added_at}</td>
+                      <td><strong>{chg.amount.toLocaleString()} LKR</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* Legal / Audit Remarks & Signature Block */}
         <section className={styles.reportSection}>
           <h3 className={styles.sectionHeading}>
             <FileCheck2 size={17} color="var(--primary-gold)" />
-            5. Official Verification &amp; Legal Signatory
+            {additionalCharges.length > 0 ? "6" : "5"}. Official Verification &amp; Legal Signatory
           </h3>
 
           {(order.special_requests || order.expired_reason) && (
