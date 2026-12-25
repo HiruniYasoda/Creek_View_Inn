@@ -71,14 +71,14 @@ export async function POST(req: NextRequest) {
     let resolvedVehicleId: string | null = null;
     const { data: fleetRows } = await sb
       .from("vehicles")
-      .select("id, vehicle_number, model_name");
+      .select("id, name, vehicle_number");
 
     if (Array.isArray(fleetRows) && fleetRows.length > 0) {
       const exactMatch =
         fleetRows.find(
           (v) =>
             String(v.vehicle_number || "").toLowerCase() === vehicle_number.trim().toLowerCase() ||
-            String(v.model_name || "").toLowerCase() === model_name.trim().toLowerCase()
+            String(v.name || "").toLowerCase() === model_name.trim().toLowerCase()
         ) || fleetRows[0];
       resolvedVehicleId = exactMatch?.id ? String(exactMatch.id) : null;
     }
@@ -87,6 +87,13 @@ export async function POST(req: NextRequest) {
       String(rental_type).toUpperCase() === "HOURLY" ? "HOURLY" : "DAILY";
     const rentalNumber = generateRentalNumber();
     const safeCost = Math.max(0, Math.round(Number(total_cost) || 0));
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const startDateOnly = pickup_at && /^\d{4}-\d{2}-\d{2}/.test(pickup_at)
+      ? pickup_at.slice(0, 10)
+      : todayDate;
+    const endDateOnly = return_at && /^\d{4}-\d{2}-\d{2}/.test(return_at)
+      ? return_at.slice(0, 10)
+      : startDateOnly;
 
     const { data, error } = await sb
       .from("vehicle_bookings")
@@ -98,14 +105,19 @@ export async function POST(req: NextRequest) {
         room_label: room_label?.trim() || null,
         vehicle_id: resolvedVehicleId,
         customer_name: customer_name.trim(),
+        customer_email: "frontdesk@creekviewinn.lk",
         customer_nic: customer_nic?.trim() || null,
         customer_phone: customer_phone?.trim() || "Walk-In",
         nic_verified: false,
         rental_type: normalizedRentalType,
         duration_label: duration_label || "1 Day",
         with_driver: Boolean(with_driver),
-        start_date: pickup_at || new Date().toISOString().slice(0, 10),
-        end_date: return_at || new Date().toISOString().slice(0, 10),
+        driver_option: with_driver ? "with-driver" : "self-drive",
+        start_date: startDateOnly,
+        end_date: endDateOnly,
+        pickup_at: pickup_at || `${startDateOnly} 09:00`,
+        return_at: return_at || `${endDateOnly} 17:00`,
+        total_price: safeCost,
         total_cost: safeCost,
         status,
         payment_settled: Boolean(payment_settled),

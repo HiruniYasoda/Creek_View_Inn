@@ -55,6 +55,7 @@ export interface Booking {
   auto_expired?: boolean | null;
   expired_reason?: string | null;
   hold_expires_at?: string | null;
+  source?: string | null;
   created_at?: string;
 
   // Joined relational data
@@ -92,6 +93,7 @@ export interface BookingFoodOrderRow {
   meal_category: "Breakfast" | "Lunch" | "Dinner" | "Beverage" | "All Day";
   quantity: number;
   unit_price: number;
+  ordered_by?: string | null;
   ordered_at: string;
 }
 
@@ -102,6 +104,7 @@ export interface BookingAdditionalChargeRow {
   room_label: string;
   reference: string;
   amount: number;
+  added_by?: string | null;
   added_at: string;
 }
 
@@ -137,6 +140,7 @@ export interface VehicleBookingRow {
   id: string;
   rental_number?: string | null;
   booking_id?: string | null;
+  booking_reference?: string | null;
   room_label?: string | null;
   customer_type?: "in_house_booking" | "external_walk_in" | null;
   customer_name: string;

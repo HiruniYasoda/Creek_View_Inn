@@ -128,17 +128,23 @@ export async function PATCH(
       if (body.vehicle_number || body.model_name) {
         const { data: fleetRows } = await sb
           .from("vehicles")
-          .select("id, vehicle_number, model_name");
+          .select("id, name, vehicle_number");
         const matched = (fleetRows ?? []).find(
           (v) =>
             String(v.vehicle_number || "").toLowerCase() === String(body.vehicle_number || "").toLowerCase() ||
-            String(v.model_name || "").toLowerCase() === String(body.model_name || "").toLowerCase()
+            String(v.name || "").toLowerCase() === String(body.model_name || "").toLowerCase()
         );
         if (matched?.id) resolvedVehicleId = matched.id;
       }
 
       const nextSettled =
-        safeCost > Number(target.total_cost || 0) ? false : Boolean(target.payment_settled);
+        safeCost > Number(target.total_cost ?? target.total_price ?? 0)
+          ? false
+          : Boolean(target.payment_settled);
+      const nextDriver =
+        body.with_driver !== undefined ? Boolean(body.with_driver) : Boolean(target.with_driver);
+      const pickupStr = typeof body.pickup_at === "string" ? body.pickup_at : "";
+      const returnStr = typeof body.return_at === "string" ? body.return_at : "";
 
       const { error } = await sb
         .from("vehicle_bookings")
@@ -148,9 +154,19 @@ export async function PATCH(
           vehicle_id: resolvedVehicleId,
           rental_type: body.rental_type === "HOURLY" ? "HOURLY" : "DAILY",
           duration_label: body.duration_label || target.duration_label,
-          with_driver: body.with_driver !== undefined ? Boolean(body.with_driver) : target.with_driver,
-          start_date: body.pickup_at || target.start_date,
-          end_date: body.return_at || target.end_date,
+          with_driver: nextDriver,
+          driver_option: nextDriver ? "with-driver" : "self-drive",
+          start_date:
+            pickupStr && /^\d{4}-\d{2}-\d{2}/.test(pickupStr)
+              ? pickupStr.slice(0, 10)
+              : target.start_date,
+          end_date:
+            returnStr && /^\d{4}-\d{2}-\d{2}/.test(returnStr)
+              ? returnStr.slice(0, 10)
+              : target.end_date,
+          pickup_at: pickupStr || target.pickup_at,
+          return_at: returnStr || target.return_at,
+          total_price: safeCost,
           total_cost: safeCost,
           notes: body.notes !== undefined ? body.notes : target.notes,
           payment_settled: nextSettled,

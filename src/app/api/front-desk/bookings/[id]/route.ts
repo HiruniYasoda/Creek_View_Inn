@@ -356,7 +356,8 @@ export async function PATCH(
           room_id: roomIds[0],
           check_in: checkIn,
           check_out: checkOut,
-          guests: guestsCount,
+          nights,
+          guests_count: guestsCount,
           adults_count: body.adultsCount ?? target.adults_count,
           children_count: body.childrenCount ?? target.children_count,
           total_price: nextTotalPrice,
@@ -379,7 +380,7 @@ export async function PATCH(
             booking_id: id,
             room_id: rid,
             room_label: resolvedLabels[idx] || matched?.name || rid,
-            nightly_rate: matched?.price_per_night ?? 0,
+            price_per_night: matched?.price_per_night ?? 0,
           };
         })
       );

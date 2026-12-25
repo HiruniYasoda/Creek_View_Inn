@@ -32,10 +32,17 @@ export async function POST(
     }
 
     const sb = getFrontDeskServerSupabase();
+    const { data: roomRow } = await sb
+      .from("rooms")
+      .select("id")
+      .eq("name", room_label.trim())
+      .maybeSingle();
+
     const { data, error } = await sb
       .from("booking_additional_charges")
       .insert({
         booking_id: id,
+        room_id: roomRow?.id || null,
         room_label: room_label.trim(),
         reference: cleanRef,
         amount: safeAmount,

@@ -36,10 +36,18 @@ export async function POST(
     const safeQty = Math.max(1, Math.round(Number(quantity) || 1));
     const safeUnitPrice = Math.max(0, Number(unit_price) || 0);
 
+    // Resolve optional relational room_id & menu_item_id FKs
+    const { data: roomRow } = await sb
+      .from("rooms")
+      .select("id")
+      .eq("name", room_label.trim())
+      .maybeSingle();
+
     const { data, error } = await sb
       .from("booking_food_orders")
       .insert({
         booking_id: id,
+        room_id: roomRow?.id || null,
         food_code: food_code?.trim() || "MENU",
         item_name: item_name.trim(),
         meal_category: meal_category || "Dinner",

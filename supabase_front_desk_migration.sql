@@ -22,7 +22,8 @@ ALTER TABLE public.bookings
   ADD COLUMN IF NOT EXISTS auto_expired BOOLEAN DEFAULT false,
   ADD COLUMN IF NOT EXISTS expired_reason TEXT,
   ADD COLUMN IF NOT EXISTS hold_expires_at TIMESTAMPTZ,
-  ADD COLUMN IF NOT EXISTS total_price NUMERIC(10, 2) DEFAULT 0;
+  ADD COLUMN IF NOT EXISTS total_price NUMERIC(10, 2) DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'front_desk';
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_booking_reference
   ON public.bookings (booking_reference)
@@ -62,6 +63,9 @@ CREATE TABLE IF NOT EXISTS public.booking_rooms (
   PRIMARY KEY (booking_id, room_id)
 );
 
+CREATE INDEX IF NOT EXISTS idx_booking_rooms_room_id
+  ON public.booking_rooms (room_id);
+
 -- ============================================================================
 -- 3. BOOKING PAYMENTS LEDGER (Completed / Pending / Voided)
 -- Tracks deposit vs confirmation vs checkout settlements accurately
@@ -95,8 +99,12 @@ CREATE TABLE IF NOT EXISTS public.booking_food_orders (
   meal_category TEXT NOT NULL CHECK (meal_category IN ('Breakfast', 'Lunch', 'Dinner', 'Beverage', 'All Day')),
   quantity INT NOT NULL DEFAULT 1 CHECK (quantity >= 1),
   unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),
+  ordered_by TEXT NOT NULL DEFAULT 'Front Desk Officer',
   ordered_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE public.booking_food_orders
+  ADD COLUMN IF NOT EXISTS ordered_by TEXT NOT NULL DEFAULT 'Front Desk Officer';
 
 CREATE INDEX IF NOT EXISTS idx_booking_food_orders_booking_id
   ON public.booking_food_orders (booking_id);
@@ -111,8 +119,12 @@ CREATE TABLE IF NOT EXISTS public.booking_additional_charges (
   room_label TEXT NOT NULL,
   reference TEXT NOT NULL,
   amount NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+  added_by TEXT NOT NULL DEFAULT 'Front Desk Officer',
   added_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE public.booking_additional_charges
+  ADD COLUMN IF NOT EXISTS added_by TEXT NOT NULL DEFAULT 'Front Desk Officer';
 
 CREATE INDEX IF NOT EXISTS idx_booking_additional_charges_booking_id
   ON public.booking_additional_charges (booking_id);
@@ -128,6 +140,7 @@ ALTER TABLE public.vehicles
 ALTER TABLE public.vehicle_bookings
   ADD COLUMN IF NOT EXISTS rental_number TEXT,
   ADD COLUMN IF NOT EXISTS booking_id UUID NULL REFERENCES public.bookings(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS booking_reference TEXT,
   ADD COLUMN IF NOT EXISTS room_label TEXT,
   ADD COLUMN IF NOT EXISTS customer_type TEXT DEFAULT 'external_walk_in',
   ADD COLUMN IF NOT EXISTS customer_nic TEXT,
@@ -244,6 +257,30 @@ END $$;
 DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE public.front_desk_notifications;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.booking_rooms;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.booking_payments;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.booking_food_orders;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.booking_additional_charges;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 

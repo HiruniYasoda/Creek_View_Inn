@@ -149,13 +149,14 @@ export async function POST(req: NextRequest) {
         guest_name: guest_name.trim(),
         guest_nic: guest_nic.trim(),
         guest_phone: guest_phone.trim(),
-        guest_email: guest_email?.trim() || null,
+        guest_email: guest_email?.trim() || "walkin@creekviewinn.lk",
         guest_address: guest_address?.trim() || null,
         check_in,
         check_out,
         check_in_time: "14:00",
         check_out_time: "11:00",
-        guests: guestsCount,
+        nights,
+        guests_count: guestsCount,
         adults_count: adults,
         children_count: children,
         total_price: Math.max(0, Number(total_price) || 0),
@@ -185,7 +186,7 @@ export async function POST(req: NextRequest) {
         booking_id: bookingId,
         room_id: rid,
         room_label: resolvedLabels[idx] || matched?.name || rid,
-        nightly_rate: matched?.price_per_night ?? 0,
+        price_per_night: matched?.price_per_night ?? 0,
       };
     });
 
