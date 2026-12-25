@@ -49,13 +49,6 @@ export async function PATCH(
         ? body.releaseCompetingIds
         : [];
       const paymentCollected = body.paymentCollected !== false;
-      const effectiveTotalPrice =
-        typeof body.customTotalPrice === "number" &&
-        Number.isFinite(body.customTotalPrice) &&
-        body.customTotalPrice >= 0
-          ? Math.round(body.customTotalPrice)
-          : target.total_price;
-      const priceAdjusted = effectiveTotalPrice !== target.total_price;
 
       const { confirmedConflicts } = findOrderConflicts(target, bootstrap.orders);
       if (confirmedConflicts.length > 0) {
@@ -71,22 +64,46 @@ export async function PATCH(
         return NextResponse.json({ ok: false, message: conflictMsg }, { status: 409 });
       }
 
+      const existingRecords = target.payment_records ?? [];
+      const priorCompletedSum = existingRecords
+        .filter((r) => r.status === "Completed")
+        .reduce((sum, r) => sum + r.amount, 0);
+
+      const verifiedPaidNow = paymentCollected
+        ? typeof body.paidAmount === "number" &&
+          Number.isFinite(body.paidAmount) &&
+          body.paidAmount >= 0
+          ? Math.round(body.paidAmount)
+          : Math.max(0, target.total_price - priorCompletedSum)
+        : 0;
+
+      const nextTotalPaid = priorCompletedSum + verifiedPaidNow;
+      const isFullySettled = nextTotalPaid >= target.total_price && target.total_price > 0;
+      const isPartialPaid =
+        paymentCollected && verifiedPaidNow > 0 && nextTotalPaid < target.total_price;
+
       const noteParts = [
         target.special_requests,
-        priceAdjusted ? `[Confirmed Rate Adjusted: ${effectiveTotalPrice.toLocaleString()} LKR]` : "",
-        !paymentCollected ? "[Confirmed Without Payment — Awaiting Payment]" : "",
+        !paymentCollected
+          ? "[Confirmed Without Payment — Awaiting Payment]"
+          : isPartialPaid
+          ? `[Advance Paid: ${verifiedPaidNow.toLocaleString()} LKR · Balance Due: ${Math.max(
+              0,
+              target.total_price - nextTotalPaid
+            ).toLocaleString()} LKR]`
+          : "",
       ].filter(Boolean);
       const nextNote = noteParts.length > 0 ? noteParts.join(" · ") : null;
 
+      // Always keep target.total_price as the fixed room stay rate; record verifiedPaidNow in booking_payments
       const { error: updErr } = await sb
         .from("bookings")
         .update({
-          total_price: effectiveTotalPrice,
           status: "confirmed",
           auto_expired: false,
           expired_reason: null,
           hold_expires_at: null,
-          payment_settled: paymentCollected,
+          payment_settled: isFullySettled,
           special_requests: nextNote,
         })
         .eq("id", id);
@@ -95,38 +112,24 @@ export async function PATCH(
         return NextResponse.json({ ok: false, message: updErr.message }, { status: 500 });
       }
 
-      if (paymentCollected) {
-        const existingRecords = target.payment_records ?? [];
-        const pendingIds = existingRecords
-          .filter((r) => r.status === "Pending")
-          .map((r) => r.id);
+      if (paymentCollected && verifiedPaidNow > 0) {
+        // Remove unverified Pending slip(s) so old slip total cannot overwrite what the officer verified
+        await sb
+          .from("booking_payments")
+          .delete()
+          .eq("booking_id", id)
+          .eq("status", "Pending");
 
-        if (pendingIds.length > 0) {
-          await sb
-            .from("booking_payments")
-            .update({
-              status: "Completed",
-              verified_by: auth.actorLabel,
-              paid_at: new Date().toISOString(),
-            })
-            .in("id", pendingIds);
-        }
-
-        const totalAfterUpgrade = existingRecords.reduce(
-          (sum, r) => (r.status === "Completed" || r.status === "Pending" ? sum + r.amount : sum),
-          0
-        );
-        const balanceNeeded = Math.max(0, effectiveTotalPrice - totalAfterUpgrade);
-        if (balanceNeeded > 0) {
-          await sb.from("booking_payments").insert({
-            booking_id: id,
-            method: "Verified at Front Desk",
-            reference_no: target.booking_reference,
-            amount: balanceNeeded,
-            verified_by: auth.actorLabel,
-            status: "Completed",
-          });
-        }
+        await sb.from("booking_payments").insert({
+          booking_id: id,
+          method: isPartialPaid
+            ? "Advance Deposit (Verified at Front Desk)"
+            : "Verified at Front Desk",
+          reference_no: target.booking_reference,
+          amount: verifiedPaidNow,
+          verified_by: auth.actorLabel,
+          status: "Completed",
+        });
       }
 
       if (releaseCompetingIds.length > 0) {
@@ -140,12 +143,19 @@ export async function PATCH(
           .in("id", releaseCompetingIds);
       }
 
+      const statusText = !paymentCollected
+        ? "Without Payment — Awaiting Payment"
+        : isPartialPaid
+        ? `Paid ${verifiedPaidNow.toLocaleString()} LKR · Balance ${Math.max(
+            0,
+            target.total_price - nextTotalPaid
+          ).toLocaleString()} LKR`
+        : `Payment Verified (${verifiedPaidNow.toLocaleString()} LKR)`;
+
       await recordFrontDeskNotification(sb, {
         title: `Booking Confirmed · ${target.booking_reference}`,
-        message: `${target.guest_name} confirmed at ${effectiveTotalPrice.toLocaleString()} LKR (${
-          paymentCollected ? "Payment Verified" : "Awaiting Payment"
-        }).`,
-        severity: paymentCollected ? "success" : "warning",
+        message: `${target.guest_name} confirmed (${statusText}).`,
+        severity: isFullySettled ? "success" : "warning",
         source: "front_desk",
         booking_reference: target.booking_reference,
         href: "/front-desk/arrivals",
@@ -153,9 +163,7 @@ export async function PATCH(
 
       return NextResponse.json({
         ok: true,
-        message: `${target.booking_reference} confirmed at ${effectiveTotalPrice.toLocaleString()} LKR (${
-          paymentCollected ? "Payment Verified" : "Without Payment — marked Awaiting Payment"
-        })${
+        message: `${target.booking_reference} confirmed (${statusText})${
           releaseCompetingIds.length > 0
             ? ` & ${releaseCompetingIds.length} competing hold(s) cancelled.`
             : "."

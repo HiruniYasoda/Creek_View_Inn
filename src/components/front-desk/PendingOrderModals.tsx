@@ -25,7 +25,7 @@ interface PendingOrderDetailModalProps {
     orderId: string,
     releaseCompetingIds: string[],
     paymentCollected?: boolean,
-    customTotalPrice?: number
+    paidAmount?: number
   ) => void;
   onRejectOrder: (orderId: string) => void;
   onRestoreExpiredOrder: (orderId: string) => void;
@@ -47,30 +47,61 @@ export default function PendingOrderDetailModal({
 }: PendingOrderDetailModalProps) {
   // Toggle to release overlapping competing holds upon confirmation
   const [autoReleaseCompeting, setAutoReleaseCompeting] = useState(true);
-  // Optional payment verification checkbox & editable order price before confirmation
+  // Optional payment verification checkbox & editable amount paid now before confirmation
   const [paymentCompleted, setPaymentCompleted] = useState(false);
   const [showPaymentPrompt, setShowPaymentPrompt] = useState(false);
-  const [editedPriceStr, setEditedPriceStr] = useState<string>(String(order?.total_price ?? 0));
+  const initialDefaultPay = order
+    ? Math.max(
+        0,
+        order.total_price -
+          (order.payment_records ?? [])
+            .filter((p) => p.status === "Completed")
+            .reduce((s, p) => s + p.amount, 0)
+      )
+    : 0;
+  const [paidAmountStr, setPaidAmountStr] = useState<string>(String(initialDefaultPay));
   const [prevOrderId, setPrevOrderId] = useState<string | null>(order?.id ?? null);
 
-  // Reset modal checkboxes & editable total whenever a different order is opened
+  // Reset modal checkboxes & editable payment amount whenever a different order is opened
   const currentOrderId = order?.id ?? null;
   if (currentOrderId !== prevOrderId) {
     setPrevOrderId(currentOrderId);
     setAutoReleaseCompeting(true);
     setPaymentCompleted(false);
     setShowPaymentPrompt(false);
-    setEditedPriceStr(String(order?.total_price ?? 0));
+    const nextPriorPaid = order
+      ? (order.payment_records ?? [])
+          .filter((p) => p.status === "Completed")
+          .reduce((s, p) => s + p.amount, 0)
+      : 0;
+    const nextPendingSlip = order
+      ? (order.payment_records ?? [])
+          .filter((p) => p.status === "Pending")
+          .reduce((s, p) => s + p.amount, 0)
+      : 0;
+    const nextDefault =
+      nextPendingSlip > 0
+        ? nextPendingSlip
+        : order
+        ? Math.max(0, order.total_price - nextPriorPaid)
+        : 0;
+    setPaidAmountStr(String(nextDefault));
   }
 
   if (!order) return null;
 
-  const parsedEditedPrice = Number(editedPriceStr);
-  const effectiveTotalPrice =
-    editedPriceStr.trim() !== "" && Number.isFinite(parsedEditedPrice) && parsedEditedPrice >= 0
-      ? Math.round(parsedEditedPrice)
-      : order.total_price;
-  const priceChanged = effectiveTotalPrice !== order.total_price;
+  const priorCompletedPaid = (order.payment_records ?? [])
+    .filter((p) => p.status === "Completed")
+    .reduce((s, p) => s + p.amount, 0);
+  const remainingDueBeforeConfirm = Math.max(0, order.total_price - priorCompletedPaid);
+  const halfAdvanceAmount = Math.round(order.total_price * 0.5);
+
+  const parsedPaidAmount = Number(paidAmountStr);
+  const effectivePaidAmount =
+    paidAmountStr.trim() !== "" && Number.isFinite(parsedPaidAmount) && parsedPaidAmount >= 0
+      ? Math.round(parsedPaidAmount)
+      : remainingDueBeforeConfirm;
+  const paidDiffersFromFull = effectivePaidAmount !== remainingDueBeforeConfirm;
 
   const isExpired = order.status === "cancelled" && order.auto_expired;
   const hasConfirmedBlock = confirmedConflicts.length > 0;
@@ -80,7 +111,7 @@ export default function PendingOrderDetailModal({
     if (hasConfirmedBlock) return;
     const releaseIds = autoReleaseCompeting ? competingHolds.map((c) => c.id) : [];
     if (paymentCompleted) {
-      onMarkPaymentCompleted(order.id, releaseIds, true, effectiveTotalPrice);
+      onMarkPaymentCompleted(order.id, releaseIds, true, effectivePaidAmount);
       return;
     }
     setShowPaymentPrompt(true);
@@ -157,61 +188,82 @@ export default function PendingOrderDetailModal({
           ))}
 
           <div className={`${detailStyles.detailRow} ${detailStyles.totalDivider}`}>
-            <label htmlFor="pending-order-editable-price" className={detailStyles.detailLabel}>
-              Total Order Amount
-            </label>
+            <span className={detailStyles.detailLabel}>Total Suite Price</span>
             <span className={detailStyles.detailColon}>:</span>
-            <div
-              className={detailStyles.detailValue}
-              style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}
-            >
-              {isExpired ? (
-                <span>{order.total_price.toLocaleString()} LKR</span>
-              ) : (
-                <>
-                  <input
-                    id="pending-order-editable-price"
-                    type="number"
-                    min={0}
-                    step={100}
-                    value={editedPriceStr}
-                    onChange={(e) => setEditedPriceStr(e.target.value)}
-                    style={{
-                      width: "125px",
-                      padding: "0.3rem 0.55rem",
-                      borderRadius: "var(--radius-sm)",
-                      border: "1px solid var(--primary-gold-border)",
-                      backgroundColor: "var(--bg-card)",
-                      color: "var(--primary-gold)",
-                      fontWeight: 700,
-                      fontSize: "0.95rem",
-                      fontFamily: "inherit",
-                    }}
-                    aria-label="Edit order total amount before confirmation"
-                  />
-                  <span style={{ fontWeight: 700, color: "var(--primary-gold)" }}>LKR</span>
-                  {priceChanged && (
-                    <button
-                      type="button"
-                      onClick={() => setEditedPriceStr(String(order.total_price))}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        padding: 0,
-                        fontSize: "0.75rem",
-                        color: "var(--text-muted)",
-                        textDecoration: "underline",
-                        cursor: "pointer",
-                      }}
-                      id="pending-order-reset-price-btn"
-                    >
-                      Reset ({order.total_price.toLocaleString()})
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
+            <span className={detailStyles.detailValue}>
+              {order.total_price.toLocaleString()} LKR
+            </span>
           </div>
+
+          {!isExpired && (
+            <div className={detailStyles.detailRow} style={{ alignItems: "center" }}>
+              <label htmlFor="pending-order-editable-paid" className={detailStyles.detailLabel}>
+                Amount Paid Now
+              </label>
+              <span className={detailStyles.detailColon}>:</span>
+              <div
+                className={detailStyles.detailValue}
+                style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}
+              >
+                <input
+                  id="pending-order-editable-paid"
+                  type="number"
+                  min={0}
+                  step={100}
+                  value={paidAmountStr}
+                  onChange={(e) => setPaidAmountStr(e.target.value)}
+                  style={{
+                    width: "125px",
+                    padding: "0.3rem 0.55rem",
+                    borderRadius: "var(--radius-sm)",
+                    border: "1px solid var(--primary-gold-border)",
+                    backgroundColor: "var(--bg-card)",
+                    color: "var(--primary-gold)",
+                    fontWeight: 700,
+                    fontSize: "0.95rem",
+                    fontFamily: "inherit",
+                  }}
+                  aria-label="Edit verified payment amount received in LKR"
+                />
+                <span style={{ fontWeight: 700, color: "var(--primary-gold)" }}>LKR</span>
+                <button
+                  type="button"
+                  onClick={() => setPaidAmountStr(String(halfAdvanceAmount))}
+                  style={{
+                    background: "var(--primary-gold-light)",
+                    border: "1px solid var(--primary-gold-border)",
+                    borderRadius: "999px",
+                    padding: "0.18rem 0.55rem",
+                    fontSize: "0.72rem",
+                    fontWeight: 700,
+                    color: "var(--primary-gold-hover)",
+                    cursor: "pointer",
+                  }}
+                  id="pending-order-50-percent-btn"
+                >
+                  50% ({halfAdvanceAmount.toLocaleString()})
+                </button>
+                {paidDiffersFromFull && (
+                  <button
+                    type="button"
+                    onClick={() => setPaidAmountStr(String(remainingDueBeforeConfirm))}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      fontSize: "0.75rem",
+                      color: "var(--text-muted)",
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                    }}
+                    id="pending-order-reset-paid-btn"
+                  >
+                    Full ({remainingDueBeforeConfirm.toLocaleString()})
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Guest / System Notes Box */}
@@ -304,7 +356,13 @@ export default function PendingOrderDetailModal({
               checked={paymentCompleted}
               onChange={(e) => setPaymentCompleted(e.target.checked)}
             />
-            <span>Mark payment completed (verified bank transfer / slip)</span>
+            <span>
+              Mark payment received ({effectivePaidAmount.toLocaleString()} LKR verified
+              {effectivePaidAmount < remainingDueBeforeConfirm
+                ? ` · ${(remainingDueBeforeConfirm - effectivePaidAmount).toLocaleString()} LKR due later`
+                : ""}
+              )
+            </span>
           </label>
         )}
 
@@ -360,7 +418,7 @@ export default function PendingOrderDetailModal({
         actionLabel="Confirm Booking"
         guestName={order.guest_name}
         bookingReference={order.booking_reference}
-        amountDue={effectiveTotalPrice}
+        amountDue={effectivePaidAmount}
         onCancel={() => setShowPaymentPrompt(false)}
         onConfirmWithoutMoney={() => {
           setShowPaymentPrompt(false);
@@ -368,7 +426,7 @@ export default function PendingOrderDetailModal({
             order.id,
             autoReleaseCompeting ? competingHolds.map((c) => c.id) : [],
             false,
-            effectiveTotalPrice
+            0
           );
         }}
         onConfirmWithPayment={() => {
@@ -377,7 +435,7 @@ export default function PendingOrderDetailModal({
             order.id,
             autoReleaseCompeting ? competingHolds.map((c) => c.id) : [],
             true,
-            effectiveTotalPrice
+            effectivePaidAmount
           );
         }}
       />

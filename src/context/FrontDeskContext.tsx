@@ -53,7 +53,7 @@ interface FrontDeskContextValue {
     orderId: string,
     releaseCompetingIds?: string[],
     paymentCollected?: boolean,
-    customTotalPrice?: number
+    paidAmount?: number
   ) => ActionResult;
   rejectOrder: (orderId: string) => ActionResult;
   restoreExpiredOrder: (orderId: string) => ActionResult;
@@ -491,21 +491,29 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     [vehicleRequests]
   );
 
-  // Confirm an order (with or without immediate payment collected) and optionally cancel competing holds
+  // Confirm an order (keeping suite total fixed; recording the actual verified paidAmount)
   const confirmOrder = (
     orderId: string,
     releaseCompetingIds: string[] = [],
     paymentCollected = true,
-    customTotalPrice?: number
+    paidAmount?: number
   ): ActionResult => {
     const target = orders.find((o) => o.id === orderId);
     if (!target) return { ok: false, message: "Order not found." };
 
-    const effectiveTotalPrice =
-      typeof customTotalPrice === "number" && Number.isFinite(customTotalPrice) && customTotalPrice >= 0
-        ? Math.round(customTotalPrice)
-        : target.total_price;
-    const priceWasAdjusted = effectiveTotalPrice !== target.total_price;
+    const priorCompleted = (target.payment_records ?? []).filter(
+      (r) => r.status === "Completed"
+    );
+    const priorCompletedSum = priorCompleted.reduce((sum, r) => sum + r.amount, 0);
+    const verifiedPaidNow =
+      paymentCollected
+        ? typeof paidAmount === "number" && Number.isFinite(paidAmount) && paidAmount >= 0
+          ? Math.round(paidAmount)
+          : Math.max(0, target.total_price - priorCompletedSum)
+        : 0;
+    const nextTotalPaid = priorCompletedSum + verifiedPaidNow;
+    const isFullySettled = nextTotalPaid >= target.total_price && target.total_price > 0;
+    const isPartialPaid = paymentCollected && verifiedPaidNow > 0 && nextTotalPaid < target.total_price;
 
     const { confirmedConflicts } = findOrderConflicts(target, orders);
     if (confirmedConflicts.length > 0) {
@@ -529,66 +537,42 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     setOrders((prev) =>
       prev.map((order) => {
         if (order.id === orderId) {
-          const existingRecords = order.payment_records ?? [];
-          let nextRecords = existingRecords;
-
-          if (paymentCollected) {
-            const completedSum = existingRecords
-              .filter((r) => r.status === "Completed")
-              .reduce((sum, r) => sum + r.amount, 0);
-            const pendingUpgrade = existingRecords.map((r) =>
-              r.status === "Pending"
-                ? {
-                    ...r,
-                    status: "Completed" as const,
-                    verified_by: "Front Desk Officer",
+          // Keep existing Completed payments; replace unverified Pending slips with actual verifiedPaidNow
+          const nextRecords =
+            paymentCollected && verifiedPaidNow > 0
+              ? [
+                  ...priorCompleted,
+                  {
+                    id: `pay-confirm-${order.id}-${Date.now()}`,
                     paid_at: nowStamp,
-                  }
-                : r
-            );
-            const upgradedSum = pendingUpgrade
-              .filter((r) => r.status === "Completed")
-              .reduce((sum, r) => sum + r.amount, 0);
+                    method: isPartialPaid
+                      ? "Advance Deposit (Verified at Front Desk)"
+                      : "Verified at Front Desk",
+                    reference_no: order.booking_reference,
+                    amount: verifiedPaidNow,
+                    verified_by: "Front Desk Officer",
+                    status: "Completed" as const,
+                  },
+                ]
+              : priorCompleted;
 
-            if (upgradedSum >= effectiveTotalPrice) {
-              nextRecords = pendingUpgrade;
-            } else {
-              const balanceNeeded = Math.max(0, effectiveTotalPrice - upgradedSum);
-              nextRecords = [
-                ...pendingUpgrade,
-                ...(balanceNeeded > 0 && completedSum < effectiveTotalPrice
-                  ? [
-                      {
-                        id: `pay-confirm-${order.id}-${Date.now()}`,
-                        paid_at: nowStamp,
-                        method: "Verified at Front Desk",
-                        reference_no: order.booking_reference,
-                        amount: balanceNeeded,
-                        verified_by: "Front Desk Officer",
-                        status: "Completed" as const,
-                      },
-                    ]
-                  : []),
-              ];
-            }
-          }
-
-          const priceTag = priceWasAdjusted
-            ? `[Confirmed Rate Adjusted: ${effectiveTotalPrice.toLocaleString()} LKR]`
-            : "";
-          const unpaidTag = !paymentCollected
+          const paymentNote = !paymentCollected
             ? "[Confirmed Without Payment — Awaiting Payment]"
+            : isPartialPaid
+            ? `[Advance Paid: ${verifiedPaidNow.toLocaleString()} LKR · Balance Due: ${Math.max(
+                0,
+                target.total_price - nextTotalPaid
+              ).toLocaleString()} LKR]`
             : "";
-          const noteParts = [order.special_requests, priceTag, unpaidTag].filter(Boolean);
+          const noteParts = [order.special_requests, paymentNote].filter(Boolean);
 
           return {
             ...order,
-            total_price: effectiveTotalPrice,
             status: "confirmed",
             auto_expired: false,
             expired_reason: undefined,
             hold_minutes_remaining: undefined,
-            payment_settled: paymentCollected,
+            payment_settled: isFullySettled,
             payment_records: nextRecords,
             special_requests: noteParts.length > 0 ? noteParts.join(" · ") : undefined,
           };
@@ -604,16 +588,25 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    const msg = `Booking ${target.booking_reference} confirmed at ${effectiveTotalPrice.toLocaleString()} LKR ${
-      paymentCollected ? "(Payment Verified)" : "(Without Payment — Awaiting Payment)"
-    }! Rooms (${target.room_labels.join(", ")}) marked Occupied.${
+    const statusLabel = !paymentCollected
+      ? "(Without Payment — Awaiting Payment)"
+      : isPartialPaid
+      ? `(Paid ${verifiedPaidNow.toLocaleString()} LKR · Balance ${Math.max(
+          0,
+          target.total_price - nextTotalPaid
+        ).toLocaleString()} LKR Due)`
+      : `(Payment Verified: ${verifiedPaidNow.toLocaleString()} LKR)`;
+
+    const msg = `Booking ${target.booking_reference} confirmed ${statusLabel}! Rooms (${target.room_labels.join(
+      ", "
+    )}) marked Occupied.${
       releaseCompetingIds.length > 0 ? ` Released ${releaseCompetingIds.length} competing hold(s).` : ""
     }`;
 
     pushNotification({
       title: `Booking Confirmed · ${target.booking_reference}`,
-      message: `${target.guest_name} (${target.room_labels.join(", ")}) confirmed at ${effectiveTotalPrice.toLocaleString()} LKR.`,
-      severity: paymentCollected ? "success" : "warning",
+      message: `${target.guest_name} (${target.room_labels.join(", ")}) ${statusLabel}.`,
+      severity: isFullySettled ? "success" : "warning",
       source: "front_desk",
       booking_reference: target.booking_reference,
       href: "/front-desk/arrivals",
@@ -625,7 +618,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         action: "confirm",
         releaseCompetingIds,
         paymentCollected,
-        customTotalPrice: effectiveTotalPrice,
+        paidAmount: verifiedPaidNow,
       }),
     });
 
@@ -744,15 +737,18 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         : 1;
 
     const nightlyTotal = selectedSuites.reduce((sum, s) => sum + s.price_per_night, 0);
-    const totalPrice =
-      typeof payload.customTotalPrice === "number" &&
-      Number.isFinite(payload.customTotalPrice) &&
-      payload.customTotalPrice >= 0
-        ? Math.round(payload.customTotalPrice)
-        : nightlyTotal * nights;
+    const totalPrice = nightlyTotal * nights;
     const totalCapacity = selectedSuites.reduce((sum, s) => sum + s.capacity, 0);
     const isDirectBook = payload.actionType === "book";
     const isPaid = payload.paymentCollected !== false;
+    const collectedAmount = isPaid
+      ? typeof payload.paidAmount === "number" &&
+        Number.isFinite(payload.paidAmount) &&
+        payload.paidAmount >= 0
+        ? Math.round(payload.paidAmount)
+        : totalPrice
+      : 0;
+    const isFullySettled = isPaid && collectedAmount >= totalPrice && totalPrice > 0;
     const refNumber = `CVI-M${String(orders.length + 101)}`;
     const nowStamp = new Date().toISOString().slice(0, 16).replace("T", " ");
     const tempOrderId = `manual-${Date.now()}`;
@@ -773,28 +769,36 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       total_price: totalPrice,
       status: isDirectBook ? "confirmed" : "pending",
       hold_minutes_remaining: isDirectBook ? undefined : settings.hold_duration_hours * 60,
-      payment_settled: isPaid,
-      payment_records: isPaid
-        ? [
-            {
-              id: `pay-manual-${orders.length + 1}-${Date.now()}`,
-              paid_at: nowStamp,
-              method: "Collected at Front Desk",
-              reference_no: payload.guestNic.trim() || refNumber,
-              amount: totalPrice,
-              verified_by: "Front Desk Officer",
-              status: "Completed",
-            },
-          ]
-        : [],
+      payment_settled: isFullySettled,
+      payment_records:
+        isPaid && collectedAmount > 0
+          ? [
+              {
+                id: `pay-manual-${orders.length + 1}-${Date.now()}`,
+                paid_at: nowStamp,
+                method:
+                  collectedAmount < totalPrice
+                    ? "Advance Payment (Front Desk)"
+                    : "Collected at Front Desk",
+                reference_no: payload.guestNic.trim() || refNumber,
+                amount: collectedAmount,
+                verified_by: "Front Desk Officer",
+                status: "Completed",
+              },
+            ]
+          : [],
       special_requests:
         payload.specialRequests?.trim() ||
         (isDirectBook
-          ? isPaid
+          ? isFullySettled
             ? "Front desk manual booking (Payment verified)"
+            : isPaid && collectedAmount > 0
+            ? `Front desk manual booking (Paid ${collectedAmount.toLocaleString()} LKR · Balance ${(
+                totalPrice - collectedAmount
+              ).toLocaleString()} LKR Due)`
             : "Front desk manual booking (Confirmed without payment — Awaiting Payment)"
-          : isPaid
-          ? "Front desk pending hold (Payment verified)"
+          : isPaid && collectedAmount > 0
+          ? `Front desk pending hold (Deposit paid: ${collectedAmount.toLocaleString()} LKR)`
           : "Front desk pending hold (Placed without payment)"),
     };
 
@@ -825,6 +829,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           adults_count: newOrder.guests_count,
           children_count: 0,
           total_price: newOrder.total_price,
+          paid_amount: collectedAmount,
           special_requests: payload.specialRequests?.trim() || "",
           mode: isDirectBook ? "confirm" : "hold",
           payment_collected: isPaid,

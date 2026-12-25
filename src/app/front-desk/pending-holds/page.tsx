@@ -85,14 +85,14 @@ export default function PendingHoldsQueuePage() {
     });
   }, [orders, nicSearch]);
 
-  // Confirm active reservation (with optional edited price and verified/without-money payment)
+  // Confirm active reservation (keeping suite price intact; recording verified paidAmount)
   const handleConfirmBooking = (
     orderId: string,
     releaseCompetingIds: string[] = [],
     paymentCollected = true,
-    customTotalPrice?: number
+    paidAmount?: number
   ) => {
-    const res = confirmOrder(orderId, releaseCompetingIds, paymentCollected, customTotalPrice);
+    const res = confirmOrder(orderId, releaseCompetingIds, paymentCollected, paidAmount);
     setInspectedOrder(null);
     setFeedbackIsError(!res.ok);
     setFeedbackMsg(res.message);

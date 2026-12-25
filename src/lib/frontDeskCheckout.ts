@@ -94,50 +94,16 @@ export function computeCheckoutBreakdown(
   const allAdditionalCharges = order.additional_charges ?? [];
   const roomNameSet = new Set(order.room_labels);
 
-  // Compute catalog room total vs confirmed order total_price so custom negotiated prices propagate everywhere
-  const catalogRates = order.room_ids.map((rid) => {
-    const matchedRoom = allRooms.find((r) => r.id === rid);
-    return matchedRoom?.price_per_night ?? 0;
-  });
-  const catalogTotalSum = catalogRates.reduce((sum, r) => sum + r * nights, 0);
-  const hasValidOrderPrice = Number.isFinite(order.total_price) && order.total_price > 0;
-  const isCustomPrice =
-    hasValidOrderPrice &&
-    (catalogTotalSum <= 0 || Math.round(order.total_price) !== Math.round(catalogTotalSum));
-
-  let allocatedCustomSum = 0;
-
-  // Build per-room breakdown explaining nightly math, food orders, and room additional charges
+  // Build per-room breakdown using actual suite tariff (alreadyPaidTotal handles partial/advance deposits separately)
   const perRoomBreakdowns: RoomCheckoutBreakdown[] = order.room_ids.map((rid, idx) => {
     const matchedRoom = allRooms.find((r) => r.id === rid);
     const roomName = matchedRoom?.name || order.room_labels[idx] || `Room ${idx + 1}`;
-    const catalogRate = matchedRoom?.price_per_night ?? 0;
-    const isLastRoom = idx === order.room_ids.length - 1;
-
-    let roomBaseTotal: number;
-    let nightlyRate: number;
-    let roomFormulaReason: string;
+    const nightlyRate =
+      matchedRoom?.price_per_night ??
+      Math.round(order.total_price / Math.max(1, order.room_ids.length) / nights);
+    const roomBaseTotal = nightlyRate * nights;
     const nightLabel = nights === 1 ? "Night" : "Nights";
-
-    if (isCustomPrice) {
-      if (isLastRoom) {
-        roomBaseTotal = Math.max(0, Math.round(order.total_price) - allocatedCustomSum);
-      } else if (catalogTotalSum > 0) {
-        roomBaseTotal = Math.round(((catalogRate * nights) / catalogTotalSum) * order.total_price);
-      } else {
-        roomBaseTotal = Math.round(order.total_price / Math.max(1, order.room_ids.length));
-      }
-      allocatedCustomSum += roomBaseTotal;
-      nightlyRate = Math.round(roomBaseTotal / nights);
-      roomFormulaReason = `Confirmed Order Rate: ${roomBaseTotal.toLocaleString()} LKR (${nights} ${nightLabel})`;
-    } else {
-      nightlyRate =
-        catalogRate > 0
-          ? catalogRate
-          : Math.round(order.total_price / Math.max(1, order.room_ids.length) / nights);
-      roomBaseTotal = nightlyRate * nights;
-      roomFormulaReason = `${nightlyRate.toLocaleString()} LKR / night × ${nights} ${nightLabel} = ${roomBaseTotal.toLocaleString()} LKR`;
-    }
+    const roomFormulaReason = `${nightlyRate.toLocaleString()} LKR / night × ${nights} ${nightLabel} = ${roomBaseTotal.toLocaleString()} LKR`;
 
     const attachedFood = allFoodOrders.filter((f) => {
       if (f.room_label === roomName) return true;

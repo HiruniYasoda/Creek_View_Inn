@@ -73,9 +73,9 @@ export default function FrontDeskManualBookPage() {
   const [guestEmail, setGuestEmail] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
 
-  // Multi-room selection, editable order total, modal inspection, and verification gate
+  // Multi-room selection, editable paid/advance amount, modal inspection, and verification gate
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
-  const [customOrderPriceInput, setCustomOrderPriceInput] = useState<string | null>(null);
+  const [paidAmountInput, setPaidAmountInput] = useState<string | null>(null);
   const [viewRoomTarget, setViewRoomTarget] = useState<FrontDeskRoomItem | null>(null);
   const [paymentVerified, setPaymentVerified] = useState(false);
   const [pendingActionType, setPendingActionType] = useState<"hold" | "book" | null>(null);
@@ -177,17 +177,17 @@ export default function FrontDeskManualBookPage() {
   );
 
   const nightlyTotal = selectedRoomsList.reduce((sum, r) => sum + r.price_per_night, 0);
-  const standardOrderTotalPrice = nightlyTotal * nights;
-  const parsedCustomOrderPrice =
-    customOrderPriceInput !== null && customOrderPriceInput.trim() !== ""
-      ? Number(customOrderPriceInput)
-      : standardOrderTotalPrice;
-  const orderTotalPrice =
-    Number.isFinite(parsedCustomOrderPrice) && parsedCustomOrderPrice >= 0
-      ? Math.round(parsedCustomOrderPrice)
-      : standardOrderTotalPrice;
-  const isCustomPriceEdited =
-    customOrderPriceInput !== null && orderTotalPrice !== standardOrderTotalPrice;
+  const orderTotalPrice = nightlyTotal * nights;
+  const parsedPaidAmount =
+    paidAmountInput !== null && paidAmountInput.trim() !== ""
+      ? Number(paidAmountInput)
+      : orderTotalPrice;
+  const paidAmountValue =
+    Number.isFinite(parsedPaidAmount) && parsedPaidAmount >= 0
+      ? Math.round(parsedPaidAmount)
+      : orderTotalPrice;
+  const halfAdvanceAmount = Math.round(orderTotalPrice * 0.5);
+  const isPaidEdited = paidAmountInput !== null && paidAmountValue !== orderTotalPrice;
 
   // Toggle multi-room selection for available or pending-hold suites
   const toggleRoomSelection = (roomId: string) => {
@@ -212,7 +212,7 @@ export default function FrontDeskManualBookPage() {
       checkIn,
       checkOut,
       guestsCount: parseInt(guestsCount, 10) || 2,
-      customTotalPrice: orderTotalPrice,
+      paidAmount: paidAmountValue,
       specialRequests,
       actionType,
       paymentCollected,
@@ -645,8 +645,16 @@ export default function FrontDeskManualBookPage() {
                     </div>
                   ))}
                   <div className={`${detailStyles.detailRow} ${detailStyles.totalDivider}`}>
-                    <label htmlFor="fd-book-editable-total-price" className={detailStyles.detailLabel}>
-                      Total Order Amount
+                    <span className={detailStyles.detailLabel}>Total Suite Price</span>
+                    <span className={detailStyles.detailColon}>:</span>
+                    <span className={detailStyles.detailValue}>
+                      {orderTotalPrice.toLocaleString()} LKR
+                    </span>
+                  </div>
+
+                  <div className={detailStyles.detailRow} style={{ alignItems: "center" }}>
+                    <label htmlFor="fd-book-editable-paid-amount" className={detailStyles.detailLabel}>
+                      Amount Paid Now
                     </label>
                     <span className={detailStyles.detailColon}>:</span>
                     <div
@@ -654,13 +662,13 @@ export default function FrontDeskManualBookPage() {
                       style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}
                     >
                       <input
-                        id="fd-book-editable-total-price"
+                        id="fd-book-editable-paid-amount"
                         type="number"
                         min={0}
                         step={100}
-                        value={customOrderPriceInput ?? String(standardOrderTotalPrice)}
+                        value={paidAmountInput ?? String(orderTotalPrice)}
                         onChange={(e) => {
-                          setCustomOrderPriceInput(e.target.value);
+                          setPaidAmountInput(e.target.value);
                           setErrorMsg("");
                         }}
                         style={{
@@ -674,13 +682,30 @@ export default function FrontDeskManualBookPage() {
                           fontSize: "0.95rem",
                           fontFamily: "inherit",
                         }}
-                        aria-label="Editable total order amount in LKR"
+                        aria-label="Editable payment amount collected in LKR"
                       />
                       <span style={{ fontWeight: 700, color: "var(--primary-gold)" }}>LKR</span>
-                      {isCustomPriceEdited && (
+                      <button
+                        type="button"
+                        onClick={() => setPaidAmountInput(String(halfAdvanceAmount))}
+                        style={{
+                          background: "var(--primary-gold-light)",
+                          border: "1px solid var(--primary-gold-border)",
+                          borderRadius: "999px",
+                          padding: "0.18rem 0.55rem",
+                          fontSize: "0.72rem",
+                          fontWeight: 700,
+                          color: "var(--primary-gold-hover)",
+                          cursor: "pointer",
+                        }}
+                        id="fd-book-50-percent-btn"
+                      >
+                        50% ({halfAdvanceAmount.toLocaleString()})
+                      </button>
+                      {isPaidEdited && (
                         <button
                           type="button"
-                          onClick={() => setCustomOrderPriceInput(null)}
+                          onClick={() => setPaidAmountInput(null)}
                           style={{
                             background: "none",
                             border: "none",
@@ -690,9 +715,9 @@ export default function FrontDeskManualBookPage() {
                             textDecoration: "underline",
                             cursor: "pointer",
                           }}
-                          id="fd-book-reset-price-btn"
+                          id="fd-book-reset-paid-btn"
                         >
-                          Reset ({standardOrderTotalPrice.toLocaleString()})
+                          Full ({orderTotalPrice.toLocaleString()})
                         </button>
                       )}
                     </div>
@@ -745,7 +770,13 @@ export default function FrontDeskManualBookPage() {
                       setErrorMsg("");
                     }}
                   />
-                  <span>Verify received payment / deposit confirmation from guest</span>
+                  <span>
+                    Verify received payment ({paidAmountValue.toLocaleString()} LKR
+                    {paidAmountValue < orderTotalPrice
+                      ? ` · Balance ${(orderTotalPrice - paidAmountValue).toLocaleString()} LKR at Check-Out`
+                      : ""}
+                    )
+                  </span>
                 </label>
 
                 <div className={styles.actionButtonsGroup}>
@@ -810,7 +841,7 @@ export default function FrontDeskManualBookPage() {
         actionLabel={pendingActionType === "book" ? "Book Room" : "Place Hold"}
         guestName={guestName.trim() || "Walk-In Guest"}
         bookingReference={selectedRoomsList.map((r) => r.name).join(", ")}
-        amountDue={orderTotalPrice}
+        amountDue={paidAmountValue}
         onCancel={() => setPendingActionType(null)}
         onConfirmWithoutMoney={() => {
           const action = pendingActionType;

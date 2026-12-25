@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
       adults_count,
       children_count,
       total_price,
+      paid_amount,
       special_requests,
       mode = "confirm",
       payment_collected = false,
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest) {
       adults_count?: number;
       children_count?: number;
       total_price: number;
+      paid_amount?: number;
       special_requests?: string;
       mode?: "hold" | "confirm";
       payment_collected?: boolean;
@@ -135,11 +137,25 @@ export async function POST(req: NextRequest) {
         : null;
 
     const isPaid = Boolean(payment_collected);
+    const totalRoomPrice = Math.max(0, Number(total_price) || 0);
+    const collectedAmount = isPaid
+      ? typeof paid_amount === "number" && Number.isFinite(paid_amount) && paid_amount >= 0
+        ? Math.round(paid_amount)
+        : totalRoomPrice
+      : 0;
+    const isFullySettled = isPaid && collectedAmount >= totalRoomPrice && totalRoomPrice > 0;
+    const isPartialPaid = isPaid && collectedAmount > 0 && collectedAmount < totalRoomPrice;
+
     const baseNote = special_requests?.trim() || "";
-    const finalNote =
+    const statusTag =
       mode === "confirm" && !isPaid
-        ? `${baseNote ? `${baseNote} · ` : ""}[Confirmed Without Payment — Awaiting Payment]`
-        : baseNote;
+        ? "[Confirmed Without Payment — Awaiting Payment]"
+        : isPartialPaid
+        ? `[Advance Paid: ${collectedAmount.toLocaleString()} LKR · Balance Due: ${(
+            totalRoomPrice - collectedAmount
+          ).toLocaleString()} LKR]`
+        : "";
+    const finalNote = [baseNote, statusTag].filter(Boolean).join(" · ");
 
     const { data: insertedBooking, error: insertError } = await sb
       .from("bookings")
@@ -159,9 +175,9 @@ export async function POST(req: NextRequest) {
         guests_count: guestsCount,
         adults_count: adults,
         children_count: children,
-        total_price: Math.max(0, Number(total_price) || 0),
+        total_price: totalRoomPrice,
         status: mode === "confirm" ? "confirmed" : "pending",
-        payment_settled: isPaid,
+        payment_settled: isFullySettled,
         nic_verified: false,
         hold_expires_at: holdExpiresAt,
         auto_expired: false,
@@ -198,12 +214,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (isPaid && Number(total_price) > 0) {
+    if (isPaid && collectedAmount > 0) {
       await sb.from("booking_payments").insert({
         booking_id: bookingId,
-        method: mode === "hold" ? "Walk-In Hold Deposit" : "Walk-In Front Desk Payment",
+        method:
+          isPartialPaid
+            ? "Advance Deposit (Front Desk)"
+            : mode === "hold"
+            ? "Walk-In Hold Deposit"
+            : "Walk-In Front Desk Payment",
         reference_no: bookingReference,
-        amount: Math.max(0, Number(total_price) || 0),
+        amount: collectedAmount,
         verified_by: auth.actorLabel,
         status: "Completed",
       });
