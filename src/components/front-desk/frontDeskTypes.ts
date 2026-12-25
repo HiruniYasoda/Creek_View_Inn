@@ -37,6 +37,7 @@ export interface ManualBookPayload {
   checkOut: string;
   guestsCount?: number;
   paidAmount?: number;
+  paymentMethod?: "Cash" | "Card" | "Bank Transfer";
   specialRequests?: string;
   actionType: "hold" | "book";
   paymentCollected?: boolean;

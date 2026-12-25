@@ -21,6 +21,7 @@ import { useFrontDesk } from "@/context/FrontDeskContext";
 import { DEFAULT_BOOKING_SETTINGS } from "@/lib/bookingSettings";
 import type { FrontDeskRoomItem, RoomLiveStatus } from "@/components/front-desk/frontDeskTypes";
 import { RoomDetailsViewModal } from "@/components/front-desk/RoomInspectModals";
+import CustomSelect from "@/components/CustomSelect";
 import PaymentPromptModal from "@/components/front-desk/PaymentPromptModal";
 import detailStyles from "@/components/front-desk/PendingOrderModals.module.css";
 import styles from "./page.module.css";
@@ -73,9 +74,10 @@ export default function FrontDeskManualBookPage() {
   const [guestEmail, setGuestEmail] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
 
-  // Multi-room selection, editable paid/advance amount, modal inspection, and verification gate
+  // Multi-room selection, editable paid/advance amount, payment method, modal inspection, and verification gate
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
   const [paidAmountInput, setPaidAmountInput] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"Cash" | "Card" | "Bank Transfer">("Cash");
   const [viewRoomTarget, setViewRoomTarget] = useState<FrontDeskRoomItem | null>(null);
   const [paymentVerified, setPaymentVerified] = useState(false);
   const [pendingActionType, setPendingActionType] = useState<"hold" | "book" | null>(null);
@@ -202,7 +204,11 @@ export default function FrontDeskManualBookPage() {
   const hasRequiredGuestInfo = Boolean(guestName.trim() && guestNic.trim() && guestPhone.trim());
   const canSubmit = activeSelectedRoomIds.length > 0 && hasValidDates;
 
-  const executeSubmission = (actionType: "hold" | "book", paymentCollected: boolean) => {
+  const executeSubmission = (
+    actionType: "hold" | "book",
+    paymentCollected: boolean,
+    overrideMethod?: "Cash" | "Card" | "Bank Transfer"
+  ) => {
     const res = bookManualRoom({
       roomIds: activeSelectedRoomIds,
       guestName,
@@ -213,6 +219,7 @@ export default function FrontDeskManualBookPage() {
       checkOut,
       guestsCount: parseInt(guestsCount, 10) || 2,
       paidAmount: paidAmountValue,
+      paymentMethod: overrideMethod || paymentMethod,
       specialRequests,
       actionType,
       paymentCollected,
@@ -722,6 +729,28 @@ export default function FrontDeskManualBookPage() {
                       )}
                     </div>
                   </div>
+
+                  <div className={detailStyles.detailRow} style={{ alignItems: "center" }}>
+                    <label htmlFor="fd-book-payment-method" className={detailStyles.detailLabel}>
+                      Payment Method
+                    </label>
+                    <span className={detailStyles.detailColon}>:</span>
+                    <div className={detailStyles.detailValue} style={{ width: "200px" }}>
+                      <CustomSelect
+                        compact
+                        id="fd-book-payment-method"
+                        value={paymentMethod}
+                        onChange={(val) =>
+                          setPaymentMethod(val as "Cash" | "Card" | "Bank Transfer")
+                        }
+                        options={[
+                          { value: "Cash", label: "Cash at Front Desk" },
+                          { value: "Card", label: "Card Terminal" },
+                          { value: "Bank Transfer", label: "Bank Transfer" },
+                        ]}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Right Column: Official Bank Payment Accounts & Reference Instructions */}
@@ -848,10 +877,10 @@ export default function FrontDeskManualBookPage() {
           setPendingActionType(null);
           if (action) executeSubmission(action, false);
         }}
-        onConfirmWithPayment={() => {
+        onConfirmWithPayment={(chosenMethod) => {
           const action = pendingActionType;
           setPendingActionType(null);
-          if (action) executeSubmission(action, true);
+          if (action) executeSubmission(action, true, chosenMethod);
         }}
       />
     </div>

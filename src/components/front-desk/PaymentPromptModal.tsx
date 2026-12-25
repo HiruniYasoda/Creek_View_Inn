@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Wallet, X } from "lucide-react";
+import type { FinancePaymentMethod } from "@/lib/frontDeskFinance";
 import styles from "./PaymentPromptModal.module.css";
 
 interface PaymentPromptModalProps {
@@ -12,15 +14,16 @@ interface PaymentPromptModalProps {
   amountDue: number;
   collectLabel?: string;
   withoutMoneyLabel?: string;
+  defaultPaymentMethod?: FinancePaymentMethod;
   onCancel: () => void;
   onConfirmWithoutMoney: () => void;
-  onConfirmWithPayment: () => void;
+  onConfirmWithPayment: (paymentMethod?: FinancePaymentMethod) => void;
 }
 
 /**
  * Shared confirmation popup shown whenever an officer attempts to confirm an action
  * (Booking, Manual Hold/Book, Arrival Check-In, or Check-Out) without ticking the payment checkbox.
- * Prevents forced false payment ticks so revenue tracking stays accurate.
+ * Includes a compact Cash / Card / Bank Transfer channel picker when collecting payment.
  */
 export default function PaymentPromptModal({
   isOpen,
@@ -30,10 +33,20 @@ export default function PaymentPromptModal({
   amountDue,
   collectLabel = "Collect & Confirm (Paid)",
   withoutMoneyLabel = "Confirm Without Money",
+  defaultPaymentMethod = "Cash",
   onCancel,
   onConfirmWithoutMoney,
   onConfirmWithPayment,
 }: PaymentPromptModalProps) {
+  const [selectedMethod, setSelectedMethod] =
+    useState<FinancePaymentMethod>(defaultPaymentMethod);
+  const [prevDefault, setPrevDefault] = useState(defaultPaymentMethod);
+
+  if (defaultPaymentMethod !== prevDefault) {
+    setPrevDefault(defaultPaymentMethod);
+    setSelectedMethod(defaultPaymentMethod);
+  }
+
   if (!isOpen) return null;
 
   return (
@@ -86,6 +99,33 @@ export default function PaymentPromptModal({
             <span className={styles.summaryLabel}>Amount Due</span>
             <span className={styles.summaryAmount}>{amountDue.toLocaleString()} LKR</span>
           </div>
+          <div className={styles.summaryRow} style={{ paddingTop: "0.35rem" }}>
+            <span className={styles.summaryLabel}>If Paid, Method</span>
+            <div style={{ display: "inline-flex", gap: "0.3rem", flexWrap: "wrap" }}>
+              {(["Cash", "Card", "Bank Transfer"] as FinancePaymentMethod[]).map((ch) => {
+                const active = selectedMethod === ch;
+                return (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => setSelectedMethod(ch)}
+                    style={{
+                      padding: "0.22rem 0.55rem",
+                      borderRadius: "999px",
+                      fontSize: "0.72rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      border: `1px solid ${active ? "var(--primary-gold)" : "var(--border)"}`,
+                      backgroundColor: active ? "var(--primary-gold-light)" : "var(--bg-card)",
+                      color: active ? "var(--primary-gold-hover)" : "var(--text-secondary)",
+                    }}
+                  >
+                    {ch}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <div className={styles.noticeBanner}>
@@ -116,12 +156,12 @@ export default function PaymentPromptModal({
 
           <button
             type="button"
-            onClick={onConfirmWithPayment}
+            onClick={() => onConfirmWithPayment(selectedMethod)}
             className="btn btn-success"
             style={{ display: "inline-flex", alignItems: "center", gap: "0.38rem", whiteSpace: "nowrap" }}
             id="payment-prompt-collect-btn"
           >
-            <CheckCircle2 size={15} /> {collectLabel}
+            <CheckCircle2 size={15} /> {collectLabel} ({selectedMethod})
           </button>
         </div>
       </motion.div>

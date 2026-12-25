@@ -12,6 +12,7 @@ import {
   BedDouble,
 } from "lucide-react";
 import type { FrontDeskReservationItem } from "./frontDeskTypes";
+import CustomSelect from "@/components/CustomSelect";
 import PaymentPromptModal from "./PaymentPromptModal";
 import modalStyles from "./FrontDeskActionModals.module.css";
 import detailStyles from "./PendingOrderModals.module.css";
@@ -25,7 +26,8 @@ interface PendingOrderDetailModalProps {
     orderId: string,
     releaseCompetingIds: string[],
     paymentCollected?: boolean,
-    paidAmount?: number
+    paidAmount?: number,
+    paymentMethod?: "Cash" | "Card" | "Bank Transfer"
   ) => void;
   onRejectOrder: (orderId: string) => void;
   onRestoreExpiredOrder: (orderId: string) => void;
@@ -49,6 +51,9 @@ export default function PendingOrderDetailModal({
   const [autoReleaseCompeting, setAutoReleaseCompeting] = useState(true);
   // Optional payment verification checkbox & editable amount paid now (suggesting 50% advance by default)
   const [paymentCompleted, setPaymentCompleted] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"Cash" | "Card" | "Bank Transfer">(
+    "Bank Transfer"
+  );
   const [showPaymentPrompt, setShowPaymentPrompt] = useState(false);
   const initialDefaultPay = order
     ? Math.min(
@@ -114,7 +119,7 @@ export default function PendingOrderDetailModal({
     if (hasConfirmedBlock) return;
     const releaseIds = autoReleaseCompeting ? competingHolds.map((c) => c.id) : [];
     if (paymentCompleted) {
-      onMarkPaymentCompleted(order.id, releaseIds, true, effectivePaidAmount);
+      onMarkPaymentCompleted(order.id, releaseIds, true, effectivePaidAmount, paymentMethod);
       return;
     }
     setShowPaymentPrompt(true);
@@ -264,6 +269,30 @@ export default function PendingOrderDetailModal({
                     50% ({halfAdvanceAmount.toLocaleString()})
                   </button>
                 )}
+              </div>
+            </div>
+          )}
+
+          {!isExpired && (
+            <div className={detailStyles.detailRow} style={{ alignItems: "center" }}>
+              <label htmlFor="pending-order-payment-method" className={detailStyles.detailLabel}>
+                Payment Method
+              </label>
+              <span className={detailStyles.detailColon}>:</span>
+              <div className={detailStyles.detailValue} style={{ width: "200px" }}>
+                <CustomSelect
+                  compact
+                  id="pending-order-payment-method"
+                  value={paymentMethod}
+                  onChange={(val) =>
+                    setPaymentMethod(val as "Cash" | "Card" | "Bank Transfer")
+                  }
+                  options={[
+                    { value: "Bank Transfer", label: "Bank Transfer / Slip" },
+                    { value: "Cash", label: "Cash at Front Desk" },
+                    { value: "Card", label: "Card Terminal" },
+                  ]}
+                />
               </div>
             </div>
           )}
@@ -422,6 +451,7 @@ export default function PendingOrderDetailModal({
         guestName={order.guest_name}
         bookingReference={order.booking_reference}
         amountDue={effectivePaidAmount}
+        defaultPaymentMethod={paymentMethod}
         onCancel={() => setShowPaymentPrompt(false)}
         onConfirmWithoutMoney={() => {
           setShowPaymentPrompt(false);
@@ -432,13 +462,14 @@ export default function PendingOrderDetailModal({
             0
           );
         }}
-        onConfirmWithPayment={() => {
+        onConfirmWithPayment={(chosenMethod) => {
           setShowPaymentPrompt(false);
           onMarkPaymentCompleted(
             order.id,
             autoReleaseCompeting ? competingHolds.map((c) => c.id) : [],
             true,
-            effectivePaidAmount
+            effectivePaidAmount,
+            chosenMethod || paymentMethod
           );
         }}
       />

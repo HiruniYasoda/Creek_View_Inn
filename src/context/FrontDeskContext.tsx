@@ -68,7 +68,8 @@ interface FrontDeskContextValue {
     orderId: string,
     releaseCompetingIds?: string[],
     paymentCollected?: boolean,
-    paidAmount?: number
+    paidAmount?: number,
+    paymentMethod?: "Cash" | "Card" | "Bank Transfer"
   ) => ActionResult;
   rejectOrder: (orderId: string) => ActionResult;
   restoreExpiredOrder: (orderId: string) => ActionResult;
@@ -90,7 +91,7 @@ interface FrontDeskContextValue {
   ) => ActionResult;
   confirmCheckIn: (
     orderId: string,
-    options?: { paymentCollected?: boolean }
+    options?: { paymentCollected?: boolean; paymentMethod?: FinancePaymentMethod }
   ) => ActionResult;
   cancelArrivalOrder: (
     orderId: string,
@@ -601,12 +602,13 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
     [vehicleRequests]
   );
 
-  // Confirm an order (keeping suite total fixed; recording the actual verified paidAmount)
+  // Confirm an order (keeping suite total fixed; recording the actual verified paidAmount & channel)
   const confirmOrder = (
     orderId: string,
     releaseCompetingIds: string[] = [],
     paymentCollected = true,
-    paidAmount?: number
+    paidAmount?: number,
+    paymentMethod: FinancePaymentMethod = "Bank Transfer"
   ): ActionResult => {
     const target = orders.find((o) => o.id === orderId);
     if (!target) return { ok: false, message: "Order not found." };
@@ -656,8 +658,8 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
                     id: `pay-confirm-${order.id}-${Date.now()}`,
                     paid_at: nowStamp,
                     method: isPartialPaid
-                      ? "Advance Deposit (Verified at Front Desk)"
-                      : "Verified at Front Desk",
+                      ? `${paymentMethod} · Advance Deposit`
+                      : `${paymentMethod} · Verified at Front Desk`,
                     reference_no: order.booking_reference,
                     amount: verifiedPaidNow,
                     verified_by: "Front Desk Officer",
@@ -729,6 +731,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         releaseCompetingIds,
         paymentCollected,
         paidAmount: verifiedPaidNow,
+        paymentMethod,
       }),
     });
 
@@ -888,8 +891,8 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
                 paid_at: nowStamp,
                 method:
                   collectedAmount < totalPrice
-                    ? "Advance Payment (Front Desk)"
-                    : "Collected at Front Desk",
+                    ? `${payload.paymentMethod || "Cash"} · Advance Payment`
+                    : `${payload.paymentMethod || "Cash"} · Collected at Front Desk`,
                 reference_no: payload.guestNic.trim() || refNumber,
                 amount: collectedAmount,
                 verified_by: "Front Desk Officer",
@@ -940,6 +943,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
           children_count: 0,
           total_price: newOrder.total_price,
           paid_amount: collectedAmount,
+          payment_method: payload.paymentMethod || "Cash",
           special_requests: payload.specialRequests?.trim() || "",
           mode: isDirectBook ? "confirm" : "hold",
           payment_collected: isPaid,
@@ -1122,7 +1126,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
   // Check in an arriving confirmed reservation into currently in-house stay status
   const confirmCheckIn = (
     orderId: string,
-    options?: { paymentCollected?: boolean }
+    options?: { paymentCollected?: boolean; paymentMethod?: FinancePaymentMethod }
   ): ActionResult => {
     const target = orders.find((o) => o.id === orderId);
     if (!target) return { ok: false, message: "Reservation not found." };
@@ -1152,7 +1156,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
                 {
                   id: `pay-checkin-${order.id}-${Date.now()}`,
                   paid_at: nowStamp,
-                  method: "Collected at Check-In",
+                  method: `${options?.paymentMethod || "Cash"} · Collected at Check-In`,
                   reference_no: `CI-${order.booking_reference}`,
                   amount: remainingRoomDue,
                   verified_by: "Front Desk Officer",
@@ -1184,6 +1188,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({
         action: "check_in",
         paymentCollected: options?.paymentCollected,
+        paymentMethod: options?.paymentMethod || "Cash",
       }),
     });
 
@@ -1373,6 +1378,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         includeServiceCharge: settlement.includeServiceCharge,
         discountAmount: discountVal,
         discountReason: settlement.discountReason || "",
+        paymentMethod: settlement.paymentMethod || "Cash at Front Desk",
         settlementNote: settlement.note || "",
         paymentCollected: isPaid,
       }),

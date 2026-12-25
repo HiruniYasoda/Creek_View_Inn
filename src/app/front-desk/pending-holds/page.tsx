@@ -85,14 +85,21 @@ export default function PendingHoldsQueuePage() {
     });
   }, [orders, nicSearch]);
 
-  // Confirm active reservation (keeping suite price intact; recording verified paidAmount)
+  // Confirm active reservation (keeping suite price intact; recording verified paidAmount & channel)
   const handleConfirmBooking = (
     orderId: string,
     releaseCompetingIds: string[] = [],
     paymentCollected = true,
-    paidAmount?: number
+    paidAmount?: number,
+    paymentMethod?: "Cash" | "Card" | "Bank Transfer"
   ) => {
-    const res = confirmOrder(orderId, releaseCompetingIds, paymentCollected, paidAmount);
+    const res = confirmOrder(
+      orderId,
+      releaseCompetingIds,
+      paymentCollected,
+      paidAmount,
+      paymentMethod
+    );
     setInspectedOrder(null);
     setFeedbackIsError(!res.ok);
     setFeedbackMsg(res.message);

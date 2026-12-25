@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       children_count,
       total_price,
       paid_amount,
+      payment_method = "Cash",
       special_requests,
       mode = "confirm",
       payment_collected = false,
@@ -59,6 +60,7 @@ export async function POST(req: NextRequest) {
       children_count?: number;
       total_price: number;
       paid_amount?: number;
+      payment_method?: "Cash" | "Card" | "Bank Transfer";
       special_requests?: string;
       mode?: "hold" | "confirm";
       payment_collected?: boolean;
@@ -215,14 +217,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (isPaid && collectedAmount > 0) {
+      const channelPrefix = payment_method || "Cash";
       await sb.from("booking_payments").insert({
         booking_id: bookingId,
         method:
           isPartialPaid
-            ? "Advance Deposit (Front Desk)"
+            ? `${channelPrefix} · Advance Deposit`
             : mode === "hold"
-            ? "Walk-In Hold Deposit"
-            : "Walk-In Front Desk Payment",
+            ? `${channelPrefix} · Walk-In Hold Deposit`
+            : `${channelPrefix} · Front Desk Payment`,
         reference_no: bookingReference,
         amount: collectedAmount,
         verified_by: auth.actorLabel,

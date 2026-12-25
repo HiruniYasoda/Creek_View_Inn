@@ -125,8 +125,12 @@ export default function AwaitingArrivalsPage() {
     });
   }, [allConfirmedArrivals, delayedOnlyFilter, nowClock, searchQuery]);
 
-  const executeCheckIn = (orderId: string, paymentCollected: boolean) => {
-    const res = confirmCheckIn(orderId, { paymentCollected });
+  const executeCheckIn = (
+    orderId: string,
+    paymentCollected: boolean,
+    paymentMethod?: "Cash" | "Card" | "Bank Transfer"
+  ) => {
+    const res = confirmCheckIn(orderId, { paymentCollected, paymentMethod });
     setFeedbackIsError(!res.ok);
     setFeedbackMsg(res.message);
   };
@@ -801,10 +805,10 @@ export default function AwaitingArrivalsPage() {
           setPromptOrder(null);
           if (targetId) executeCheckIn(targetId, false);
         }}
-        onConfirmWithPayment={() => {
+        onConfirmWithPayment={(chosenMethod) => {
           const targetId = promptOrder?.id;
           setPromptOrder(null);
-          if (targetId) executeCheckIn(targetId, true);
+          if (targetId) executeCheckIn(targetId, true, chosenMethod);
         }}
       />
     </div>

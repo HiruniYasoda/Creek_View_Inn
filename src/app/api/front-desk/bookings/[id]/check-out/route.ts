@@ -21,6 +21,10 @@ export async function POST(
     const includeServiceCharge = Boolean(body.includeServiceCharge);
     const discountAmount = Math.max(0, Math.round(Number(body.discountAmount) || 0));
     const discountReason = typeof body.discountReason === "string" ? body.discountReason : "";
+    const paymentMethod =
+      typeof body.paymentMethod === "string" && body.paymentMethod
+        ? body.paymentMethod
+        : "Cash at Front Desk";
     const settlementNote = typeof body.settlementNote === "string" ? body.settlementNote : "";
     const paymentCollected = body.paymentCollected !== false;
     const roomId = typeof body.roomId === "string" ? body.roomId : "";
@@ -150,7 +154,7 @@ export async function POST(
     if (paymentCollected && breakdown.netPayableAtCheckout > 0) {
       await sb.from("booking_payments").insert({
         booking_id: id,
-        method: "Check-Out Settlement (Front Desk)",
+        method: paymentMethod,
         reference_no: `CO-${target.booking_reference}`,
         amount: breakdown.netPayableAtCheckout,
         verified_by: auth.actorLabel,

@@ -49,6 +49,10 @@ export async function PATCH(
         ? body.releaseCompetingIds
         : [];
       const paymentCollected = body.paymentCollected !== false;
+      const paymentMethod =
+        typeof body.paymentMethod === "string" && body.paymentMethod
+          ? body.paymentMethod
+          : "Bank Transfer";
 
       const { confirmedConflicts } = findOrderConflicts(target, bootstrap.orders);
       if (confirmedConflicts.length > 0) {
@@ -123,8 +127,8 @@ export async function PATCH(
         await sb.from("booking_payments").insert({
           booking_id: id,
           method: isPartialPaid
-            ? "Advance Deposit (Verified at Front Desk)"
-            : "Verified at Front Desk",
+            ? `${paymentMethod} · Advance Deposit`
+            : `${paymentMethod} · Verified at Front Desk`,
           reference_no: target.booking_reference,
           amount: verifiedPaidNow,
           verified_by: auth.actorLabel,
@@ -429,9 +433,13 @@ export async function PATCH(
       const remainingRoomDue = Math.max(0, target.total_price - baseSettled);
 
       if (paymentCollected && remainingRoomDue > 0) {
+        const checkInMethod =
+          typeof body.paymentMethod === "string" && body.paymentMethod
+            ? body.paymentMethod
+            : "Cash";
         await sb.from("booking_payments").insert({
           booking_id: id,
-          method: "Collected at Check-In",
+          method: `${checkInMethod} · Collected at Check-In`,
           reference_no: `CI-${target.booking_reference}`,
           amount: remainingRoomDue,
           verified_by: auth.actorLabel,
