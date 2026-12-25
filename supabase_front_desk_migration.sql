@@ -223,6 +223,13 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.site_content (
+  id TEXT PRIMARY KEY,
+  content JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ============================================================================
 -- 8. ROW LEVEL SECURITY (RLS) FOR NEW TABLES
 -- ============================================================================
@@ -233,6 +240,17 @@ ALTER TABLE public.booking_additional_charges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.front_desk_notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vehicle_bookings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_content ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'site_content'
+  ) THEN
+    CREATE POLICY "Allow site_content operations" ON public.site_content FOR ALL USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 
 DO $$
 BEGIN
