@@ -23,12 +23,17 @@ import type {
   BookingFoodOrderRow,
   BookingPaymentRow,
   BookingRoomRow,
+  BudgetCategoryRow,
   FrontDeskNotificationRow,
+  HotelExpenseRow,
+  PettyCashShiftRow,
+  RecurringBillRow,
   RestaurantMenuRow,
   Room,
   VehicleBookingRow,
   VehicleRow,
 } from "@/types/database.types";
+import { DEFAULT_BUDGET_CATEGORIES } from "./frontDeskFinance";
 
 const DEFAULT_ROOM_TARIFF_BY_NUMBER: Record<string, number> = {
   "03": 4000,
@@ -257,6 +262,8 @@ export async function recordFrontDeskNotification(
 export interface FrontDeskBootstrapPayload {
   dbReady: boolean;
   migrationMissingTables: string[];
+  budgetDbReady: boolean;
+  budgetMissingTables: string[];
   orders: FrontDeskReservationItem[];
   rooms: FrontDeskRoomItem[];
   vehicleRequests: FrontDeskVehicleRequestItem[];
@@ -264,17 +271,22 @@ export interface FrontDeskBootstrapPayload {
   fleetVehicles: FrontDeskFleetVehicleItem[];
   settings: FrontDeskSettingsPreview;
   notifications: FrontDeskNotificationItem[];
+  budgetCategories: BudgetCategoryRow[];
+  hotelExpenses: HotelExpenseRow[];
+  recurringBills: RecurringBillRow[];
+  pettyCashShifts: PettyCashShiftRow[];
 }
 
 /**
  * Loads and hydrates the entire Front Desk state from live Supabase tables,
  * uniting single-room customer bookings, multi-room booking_rooms, payments,
- * food orders, additional charges, and In-House vehicle rentals on one graph.
+ * food orders, additional charges, In-House vehicle rentals, and Budget/Finance ledgers.
  */
 export async function fetchFrontDeskBootstrap(
   sb: SupabaseClient
 ): Promise<FrontDeskBootstrapPayload> {
   const migrationMissingTables: string[] = [];
+  const budgetMissingTables: string[] = [];
 
   // 1. Load site_content settings first to determine hold window hours
   const { data: settingsRow } = await sb
@@ -296,7 +308,7 @@ export async function fetchFrontDeskBootstrap(
   // Auto-expire overdue pending holds before loading inventory
   await expireStalePendingHolds(sb, settings.hold_duration_hours);
 
-  // 2. Fetch core and extension tables in parallel
+  // 2. Fetch core, extension, and finance tables in parallel
   const [
     roomsRes,
     bookingsRes,
@@ -308,6 +320,10 @@ export async function fetchFrontDeskBootstrap(
     vehiclesRes,
     vehicleBookingsRes,
     notificationsRes,
+    budgetCatsRes,
+    expensesRes,
+    billsRes,
+    shiftsRes,
   ] = await Promise.all([
     sb.from("rooms").select("*").order("room_number", { ascending: true }),
     sb.from("bookings").select("*").order("created_at", { ascending: false }),
@@ -319,6 +335,10 @@ export async function fetchFrontDeskBootstrap(
     sb.from("vehicles").select("*").order("display_order", { ascending: true }),
     sb.from("vehicle_bookings").select("*").order("created_at", { ascending: false }),
     sb.from("front_desk_notifications").select("*").order("created_at", { ascending: false }).limit(30),
+    sb.from("budget_categories").select("*").order("sort_order", { ascending: true }),
+    sb.from("hotel_expenses").select("*").order("expense_date", { ascending: false }).order("created_at", { ascending: false }),
+    sb.from("recurring_bills").select("*").order("next_due_date", { ascending: true }),
+    sb.from("petty_cash_shifts").select("*").order("opened_at", { ascending: false }).limit(30),
   ]);
 
   if (bookingRoomsRes.error) migrationMissingTables.push("booking_rooms");
@@ -326,6 +346,11 @@ export async function fetchFrontDeskBootstrap(
   if (foodOrdersRes.error) migrationMissingTables.push("booking_food_orders");
   if (chargesRes.error) migrationMissingTables.push("booking_additional_charges");
   if (notificationsRes.error) migrationMissingTables.push("front_desk_notifications");
+
+  if (budgetCatsRes.error) budgetMissingTables.push("budget_categories");
+  if (expensesRes.error) budgetMissingTables.push("hotel_expenses");
+  if (billsRes.error) budgetMissingTables.push("recurring_bills");
+  if (shiftsRes.error) budgetMissingTables.push("petty_cash_shifts");
 
   const dbRooms = (roomsRes.data || []) as Room[];
   const roomById = new Map<string, Room>(dbRooms.map((r) => [r.id, r]));
@@ -534,9 +559,41 @@ export async function fetchFrontDeskBootstrap(
 
   const menuCatalog = mapMenuRowsToCatalog((menuRes.data || []) as RestaurantMenuRow[]);
 
+  const rawBudgetCats = (budgetCatsRes.data || []) as BudgetCategoryRow[];
+  const budgetCategories =
+    rawBudgetCats.length > 0
+      ? rawBudgetCats.map((c) => ({ ...c, monthly_limit: Number(c.monthly_limit) || 0 }))
+      : DEFAULT_BUDGET_CATEGORIES;
+
+  const hotelExpenses = ((expensesRes.data || []) as HotelExpenseRow[]).map((e) => ({
+    ...e,
+    amount: Number(e.amount) || 0,
+  }));
+
+  const recurringBills = ((billsRes.data || []) as RecurringBillRow[]).map((b) => ({
+    ...b,
+    default_amount: Number(b.default_amount) || 0,
+  }));
+
+  const pettyCashShifts = ((shiftsRes.data || []) as PettyCashShiftRow[]).map((s) => ({
+    ...s,
+    opening_float: Number(s.opening_float) || 0,
+    cash_collected: Number(s.cash_collected) || 0,
+    cash_expenses: Number(s.cash_expenses) || 0,
+    expected_cash: Number(s.expected_cash) || 0,
+    actual_counted_cash:
+      s.actual_counted_cash !== null && s.actual_counted_cash !== undefined
+        ? Number(s.actual_counted_cash)
+        : null,
+    variance:
+      s.variance !== null && s.variance !== undefined ? Number(s.variance) : null,
+  }));
+
   return {
     dbReady: migrationMissingTables.length === 0 && !bookingsRes.error,
     migrationMissingTables,
+    budgetDbReady: budgetMissingTables.length === 0,
+    budgetMissingTables,
     orders,
     rooms: roomItemsBase,
     vehicleRequests,
@@ -544,5 +601,9 @@ export async function fetchFrontDeskBootstrap(
     fleetVehicles,
     settings,
     notifications,
+    budgetCategories,
+    hotelExpenses,
+    recurringBills,
+    pettyCashShifts,
   };
 }
