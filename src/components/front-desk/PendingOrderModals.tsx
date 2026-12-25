@@ -24,7 +24,8 @@ interface PendingOrderDetailModalProps {
   onMarkPaymentCompleted: (
     orderId: string,
     releaseCompetingIds: string[],
-    paymentCollected?: boolean
+    paymentCollected?: boolean,
+    customTotalPrice?: number
   ) => void;
   onRejectOrder: (orderId: string) => void;
   onRestoreExpiredOrder: (orderId: string) => void;
@@ -46,21 +47,30 @@ export default function PendingOrderDetailModal({
 }: PendingOrderDetailModalProps) {
   // Toggle to release overlapping competing holds upon confirmation
   const [autoReleaseCompeting, setAutoReleaseCompeting] = useState(true);
-  // Optional payment verification checkbox; if unticked, Confirm opens PaymentPromptModal
+  // Optional payment verification checkbox & editable order price before confirmation
   const [paymentCompleted, setPaymentCompleted] = useState(false);
   const [showPaymentPrompt, setShowPaymentPrompt] = useState(false);
+  const [editedPriceStr, setEditedPriceStr] = useState<string>(String(order?.total_price ?? 0));
   const [prevOrderId, setPrevOrderId] = useState<string | null>(order?.id ?? null);
 
-  // Reset modal checkboxes whenever a different order is opened
+  // Reset modal checkboxes & editable total whenever a different order is opened
   const currentOrderId = order?.id ?? null;
   if (currentOrderId !== prevOrderId) {
     setPrevOrderId(currentOrderId);
     setAutoReleaseCompeting(true);
     setPaymentCompleted(false);
     setShowPaymentPrompt(false);
+    setEditedPriceStr(String(order?.total_price ?? 0));
   }
 
   if (!order) return null;
+
+  const parsedEditedPrice = Number(editedPriceStr);
+  const effectiveTotalPrice =
+    editedPriceStr.trim() !== "" && Number.isFinite(parsedEditedPrice) && parsedEditedPrice >= 0
+      ? Math.round(parsedEditedPrice)
+      : order.total_price;
+  const priceChanged = effectiveTotalPrice !== order.total_price;
 
   const isExpired = order.status === "cancelled" && order.auto_expired;
   const hasConfirmedBlock = confirmedConflicts.length > 0;
@@ -70,7 +80,7 @@ export default function PendingOrderDetailModal({
     if (hasConfirmedBlock) return;
     const releaseIds = autoReleaseCompeting ? competingHolds.map((c) => c.id) : [];
     if (paymentCompleted) {
-      onMarkPaymentCompleted(order.id, releaseIds, true);
+      onMarkPaymentCompleted(order.id, releaseIds, true, effectiveTotalPrice);
       return;
     }
     setShowPaymentPrompt(true);
@@ -147,11 +157,60 @@ export default function PendingOrderDetailModal({
           ))}
 
           <div className={`${detailStyles.detailRow} ${detailStyles.totalDivider}`}>
-            <span className={detailStyles.detailLabel}>Total Order Amount</span>
+            <label htmlFor="pending-order-editable-price" className={detailStyles.detailLabel}>
+              Total Order Amount
+            </label>
             <span className={detailStyles.detailColon}>:</span>
-            <span className={detailStyles.detailValue}>
-              {order.total_price.toLocaleString()} LKR
-            </span>
+            <div
+              className={detailStyles.detailValue}
+              style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}
+            >
+              {isExpired ? (
+                <span>{order.total_price.toLocaleString()} LKR</span>
+              ) : (
+                <>
+                  <input
+                    id="pending-order-editable-price"
+                    type="number"
+                    min={0}
+                    step={100}
+                    value={editedPriceStr}
+                    onChange={(e) => setEditedPriceStr(e.target.value)}
+                    style={{
+                      width: "125px",
+                      padding: "0.3rem 0.55rem",
+                      borderRadius: "var(--radius-sm)",
+                      border: "1px solid var(--primary-gold-border)",
+                      backgroundColor: "var(--bg-card)",
+                      color: "var(--primary-gold)",
+                      fontWeight: 700,
+                      fontSize: "0.95rem",
+                      fontFamily: "inherit",
+                    }}
+                    aria-label="Edit order total amount before confirmation"
+                  />
+                  <span style={{ fontWeight: 700, color: "var(--primary-gold)" }}>LKR</span>
+                  {priceChanged && (
+                    <button
+                      type="button"
+                      onClick={() => setEditedPriceStr(String(order.total_price))}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        padding: 0,
+                        fontSize: "0.75rem",
+                        color: "var(--text-muted)",
+                        textDecoration: "underline",
+                        cursor: "pointer",
+                      }}
+                      id="pending-order-reset-price-btn"
+                    >
+                      Reset ({order.total_price.toLocaleString()})
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -301,14 +360,15 @@ export default function PendingOrderDetailModal({
         actionLabel="Confirm Booking"
         guestName={order.guest_name}
         bookingReference={order.booking_reference}
-        amountDue={order.total_price}
+        amountDue={effectiveTotalPrice}
         onCancel={() => setShowPaymentPrompt(false)}
         onConfirmWithoutMoney={() => {
           setShowPaymentPrompt(false);
           onMarkPaymentCompleted(
             order.id,
             autoReleaseCompeting ? competingHolds.map((c) => c.id) : [],
-            false
+            false,
+            effectiveTotalPrice
           );
         }}
         onConfirmWithPayment={() => {
@@ -316,7 +376,8 @@ export default function PendingOrderDetailModal({
           onMarkPaymentCompleted(
             order.id,
             autoReleaseCompeting ? competingHolds.map((c) => c.id) : [],
-            true
+            true,
+            effectiveTotalPrice
           );
         }}
       />

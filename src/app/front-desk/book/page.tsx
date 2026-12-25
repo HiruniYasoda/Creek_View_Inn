@@ -73,8 +73,9 @@ export default function FrontDeskManualBookPage() {
   const [guestEmail, setGuestEmail] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
 
-  // Multi-room selection, modal inspection, and verification gate
+  // Multi-room selection, editable order total, modal inspection, and verification gate
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
+  const [customOrderPriceInput, setCustomOrderPriceInput] = useState<string | null>(null);
   const [viewRoomTarget, setViewRoomTarget] = useState<FrontDeskRoomItem | null>(null);
   const [paymentVerified, setPaymentVerified] = useState(false);
   const [pendingActionType, setPendingActionType] = useState<"hold" | "book" | null>(null);
@@ -176,7 +177,17 @@ export default function FrontDeskManualBookPage() {
   );
 
   const nightlyTotal = selectedRoomsList.reduce((sum, r) => sum + r.price_per_night, 0);
-  const orderTotalPrice = nightlyTotal * nights;
+  const standardOrderTotalPrice = nightlyTotal * nights;
+  const parsedCustomOrderPrice =
+    customOrderPriceInput !== null && customOrderPriceInput.trim() !== ""
+      ? Number(customOrderPriceInput)
+      : standardOrderTotalPrice;
+  const orderTotalPrice =
+    Number.isFinite(parsedCustomOrderPrice) && parsedCustomOrderPrice >= 0
+      ? Math.round(parsedCustomOrderPrice)
+      : standardOrderTotalPrice;
+  const isCustomPriceEdited =
+    customOrderPriceInput !== null && orderTotalPrice !== standardOrderTotalPrice;
 
   // Toggle multi-room selection for available or pending-hold suites
   const toggleRoomSelection = (roomId: string) => {
@@ -201,6 +212,7 @@ export default function FrontDeskManualBookPage() {
       checkIn,
       checkOut,
       guestsCount: parseInt(guestsCount, 10) || 2,
+      customTotalPrice: orderTotalPrice,
       specialRequests,
       actionType,
       paymentCollected,
@@ -633,11 +645,57 @@ export default function FrontDeskManualBookPage() {
                     </div>
                   ))}
                   <div className={`${detailStyles.detailRow} ${detailStyles.totalDivider}`}>
-                    <span className={detailStyles.detailLabel}>Total Order Amount</span>
+                    <label htmlFor="fd-book-editable-total-price" className={detailStyles.detailLabel}>
+                      Total Order Amount
+                    </label>
                     <span className={detailStyles.detailColon}>:</span>
-                    <span className={detailStyles.detailValue}>
-                      {orderTotalPrice.toLocaleString()} LKR
-                    </span>
+                    <div
+                      className={detailStyles.detailValue}
+                      style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}
+                    >
+                      <input
+                        id="fd-book-editable-total-price"
+                        type="number"
+                        min={0}
+                        step={100}
+                        value={customOrderPriceInput ?? String(standardOrderTotalPrice)}
+                        onChange={(e) => {
+                          setCustomOrderPriceInput(e.target.value);
+                          setErrorMsg("");
+                        }}
+                        style={{
+                          width: "120px",
+                          padding: "0.3rem 0.55rem",
+                          borderRadius: "var(--radius-sm)",
+                          border: "1px solid var(--primary-gold-border)",
+                          backgroundColor: "var(--bg-card)",
+                          color: "var(--primary-gold)",
+                          fontWeight: 700,
+                          fontSize: "0.95rem",
+                          fontFamily: "inherit",
+                        }}
+                        aria-label="Editable total order amount in LKR"
+                      />
+                      <span style={{ fontWeight: 700, color: "var(--primary-gold)" }}>LKR</span>
+                      {isCustomPriceEdited && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomOrderPriceInput(null)}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            padding: 0,
+                            fontSize: "0.75rem",
+                            color: "var(--text-muted)",
+                            textDecoration: "underline",
+                            cursor: "pointer",
+                          }}
+                          id="fd-book-reset-price-btn"
+                        >
+                          Reset ({standardOrderTotalPrice.toLocaleString()})
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 

@@ -52,7 +52,8 @@ interface FrontDeskContextValue {
   confirmOrder: (
     orderId: string,
     releaseCompetingIds?: string[],
-    paymentCollected?: boolean
+    paymentCollected?: boolean,
+    customTotalPrice?: number
   ) => ActionResult;
   rejectOrder: (orderId: string) => ActionResult;
   restoreExpiredOrder: (orderId: string) => ActionResult;
@@ -494,10 +495,17 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
   const confirmOrder = (
     orderId: string,
     releaseCompetingIds: string[] = [],
-    paymentCollected = true
+    paymentCollected = true,
+    customTotalPrice?: number
   ): ActionResult => {
     const target = orders.find((o) => o.id === orderId);
     if (!target) return { ok: false, message: "Order not found." };
+
+    const effectiveTotalPrice =
+      typeof customTotalPrice === "number" && Number.isFinite(customTotalPrice) && customTotalPrice >= 0
+        ? Math.round(customTotalPrice)
+        : target.total_price;
+    const priceWasAdjusted = effectiveTotalPrice !== target.total_price;
 
     const { confirmedConflicts } = findOrderConflicts(target, orders);
     if (confirmedConflicts.length > 0) {
@@ -542,13 +550,13 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
               .filter((r) => r.status === "Completed")
               .reduce((sum, r) => sum + r.amount, 0);
 
-            if (upgradedSum >= order.total_price) {
+            if (upgradedSum >= effectiveTotalPrice) {
               nextRecords = pendingUpgrade;
             } else {
-              const balanceNeeded = Math.max(0, order.total_price - upgradedSum);
+              const balanceNeeded = Math.max(0, effectiveTotalPrice - upgradedSum);
               nextRecords = [
                 ...pendingUpgrade,
-                ...(balanceNeeded > 0 && completedSum < order.total_price
+                ...(balanceNeeded > 0 && completedSum < effectiveTotalPrice
                   ? [
                       {
                         id: `pay-confirm-${order.id}-${Date.now()}`,
@@ -565,17 +573,24 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
             }
           }
 
+          const priceTag = priceWasAdjusted
+            ? `[Confirmed Rate Adjusted: ${effectiveTotalPrice.toLocaleString()} LKR]`
+            : "";
+          const unpaidTag = !paymentCollected
+            ? "[Confirmed Without Payment — Awaiting Payment]"
+            : "";
+          const noteParts = [order.special_requests, priceTag, unpaidTag].filter(Boolean);
+
           return {
             ...order,
+            total_price: effectiveTotalPrice,
             status: "confirmed",
             auto_expired: false,
             expired_reason: undefined,
             hold_minutes_remaining: undefined,
             payment_settled: paymentCollected,
             payment_records: nextRecords,
-            special_requests: !paymentCollected
-              ? `${order.special_requests ? `${order.special_requests} · ` : ""}[Confirmed Without Payment — Awaiting Payment]`
-              : order.special_requests,
+            special_requests: noteParts.length > 0 ? noteParts.join(" · ") : undefined,
           };
         }
         if (releaseCompetingIds.includes(order.id)) {
@@ -589,7 +604,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    const msg = `Booking ${target.booking_reference} confirmed ${
+    const msg = `Booking ${target.booking_reference} confirmed at ${effectiveTotalPrice.toLocaleString()} LKR ${
       paymentCollected ? "(Payment Verified)" : "(Without Payment — Awaiting Payment)"
     }! Rooms (${target.room_labels.join(", ")}) marked Occupied.${
       releaseCompetingIds.length > 0 ? ` Released ${releaseCompetingIds.length} competing hold(s).` : ""
@@ -597,7 +612,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
 
     pushNotification({
       title: `Booking Confirmed · ${target.booking_reference}`,
-      message: `${target.guest_name} (${target.room_labels.join(", ")}) moved to Confirmed Arrivals.`,
+      message: `${target.guest_name} (${target.room_labels.join(", ")}) confirmed at ${effectiveTotalPrice.toLocaleString()} LKR.`,
       severity: paymentCollected ? "success" : "warning",
       source: "front_desk",
       booking_reference: target.booking_reference,
@@ -610,6 +625,7 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         action: "confirm",
         releaseCompetingIds,
         paymentCollected,
+        customTotalPrice: effectiveTotalPrice,
       }),
     });
 
@@ -728,7 +744,12 @@ export function FrontDeskProvider({ children }: { children: React.ReactNode }) {
         : 1;
 
     const nightlyTotal = selectedSuites.reduce((sum, s) => sum + s.price_per_night, 0);
-    const totalPrice = nightlyTotal * nights;
+    const totalPrice =
+      typeof payload.customTotalPrice === "number" &&
+      Number.isFinite(payload.customTotalPrice) &&
+      payload.customTotalPrice >= 0
+        ? Math.round(payload.customTotalPrice)
+        : nightlyTotal * nights;
     const totalCapacity = selectedSuites.reduce((sum, s) => sum + s.capacity, 0);
     const isDirectBook = payload.actionType === "book";
     const isPaid = payload.paymentCollected !== false;

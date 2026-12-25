@@ -49,6 +49,13 @@ export async function PATCH(
         ? body.releaseCompetingIds
         : [];
       const paymentCollected = body.paymentCollected !== false;
+      const effectiveTotalPrice =
+        typeof body.customTotalPrice === "number" &&
+        Number.isFinite(body.customTotalPrice) &&
+        body.customTotalPrice >= 0
+          ? Math.round(body.customTotalPrice)
+          : target.total_price;
+      const priceAdjusted = effectiveTotalPrice !== target.total_price;
 
       const { confirmedConflicts } = findOrderConflicts(target, bootstrap.orders);
       if (confirmedConflicts.length > 0) {
@@ -64,13 +71,17 @@ export async function PATCH(
         return NextResponse.json({ ok: false, message: conflictMsg }, { status: 409 });
       }
 
-      const nextNote = !paymentCollected
-        ? `${target.special_requests ? `${target.special_requests} · ` : ""}[Confirmed Without Payment — Awaiting Payment]`
-        : target.special_requests || null;
+      const noteParts = [
+        target.special_requests,
+        priceAdjusted ? `[Confirmed Rate Adjusted: ${effectiveTotalPrice.toLocaleString()} LKR]` : "",
+        !paymentCollected ? "[Confirmed Without Payment — Awaiting Payment]" : "",
+      ].filter(Boolean);
+      const nextNote = noteParts.length > 0 ? noteParts.join(" · ") : null;
 
       const { error: updErr } = await sb
         .from("bookings")
         .update({
+          total_price: effectiveTotalPrice,
           status: "confirmed",
           auto_expired: false,
           expired_reason: null,
@@ -105,7 +116,7 @@ export async function PATCH(
           (sum, r) => (r.status === "Completed" || r.status === "Pending" ? sum + r.amount : sum),
           0
         );
-        const balanceNeeded = Math.max(0, target.total_price - totalAfterUpgrade);
+        const balanceNeeded = Math.max(0, effectiveTotalPrice - totalAfterUpgrade);
         if (balanceNeeded > 0) {
           await sb.from("booking_payments").insert({
             booking_id: id,
@@ -131,7 +142,9 @@ export async function PATCH(
 
       await recordFrontDeskNotification(sb, {
         title: `Booking Confirmed · ${target.booking_reference}`,
-        message: `${target.guest_name} confirmed (${paymentCollected ? "Payment Verified" : "Awaiting Payment"}).`,
+        message: `${target.guest_name} confirmed at ${effectiveTotalPrice.toLocaleString()} LKR (${
+          paymentCollected ? "Payment Verified" : "Awaiting Payment"
+        }).`,
         severity: paymentCollected ? "success" : "warning",
         source: "front_desk",
         booking_reference: target.booking_reference,
@@ -140,7 +153,7 @@ export async function PATCH(
 
       return NextResponse.json({
         ok: true,
-        message: `${target.booking_reference} confirmed (${
+        message: `${target.booking_reference} confirmed at ${effectiveTotalPrice.toLocaleString()} LKR (${
           paymentCollected ? "Payment Verified" : "Without Payment — marked Awaiting Payment"
         })${
           releaseCompetingIds.length > 0
